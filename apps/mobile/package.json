@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:unit": "jest --runInBand"
+    "test:unit": "jest --runInBand",
+    "brand:icons": "node scripts/brand/cli.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
