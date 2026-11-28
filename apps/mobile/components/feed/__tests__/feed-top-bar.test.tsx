@@ -5,6 +5,8 @@ jest.mock('@expo/vector-icons', () => {
   const { Text } = require('react-native');
   return { Ionicons: ({ name }: { name: string }) => <Text testID="icon">{name}</Text> };
 });
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
+jest.mock('@react-native-masked-view/masked-view', () => 'MaskedView');
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native');
   return {
@@ -32,6 +34,14 @@ describe('FeedTopBar', () => {
     fireEvent.press(getByTestId('feed-streak'));
     expect(getByText('Bugün')).toBeTruthy();
     expect(getByText('5/20 kart')).toBeTruthy();
+  });
+
+  it('shows the smartscroll wordmark as the header', () => {
+    const { getByTestId, getByText, getByRole } = render(<FeedTopBar {...baseProps} isSignedIn />);
+    expect(getByTestId('brand-wordmark')).toBeTruthy();
+    expect(getByText('smart')).toBeTruthy();
+    expect(getByText('scroll')).toBeTruthy();
+    expect(getByRole('header')).toBeTruthy();
   });
 
   it('shows login button instead of streak for guests', () => {

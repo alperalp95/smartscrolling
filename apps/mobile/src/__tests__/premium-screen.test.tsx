@@ -68,6 +68,14 @@ describe('PremiumScreen', () => {
     await waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
   });
 
+  it('başlıkta işaret ve "smartscroll Premium" görünür', () => {
+    const { getByTestId, getByText, getByLabelText } = render(<PremiumScreen />);
+    expect(getByTestId('brand-mark')).toBeTruthy();
+    expect(getByLabelText('smartscroll Premium')).toBeTruthy();
+    expect(getByText('smartscroll')).toBeTruthy();
+    expect(getByText('Premium')).toBeTruthy();
+  });
+
   it('avantaj listesinde "Tüm seriler" yer alır', async () => {
     const { getByText, findByText } = render(<PremiumScreen />);
     await findByText('₺49,99');
