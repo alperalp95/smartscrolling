@@ -75,6 +75,8 @@
       "_aciklama": "Groq ücretsiz katman. Limit her model için ayrı sayılır.",
       "baseUrl": "https://api.groq.com/openai/v1",
       "apiKeyEnv": "GROQ_API_KEY",
+      "cachedTokensCountTowardLimits": false,
+      "_aciklamaCached": "Groq önbellekten gelen girdi tokenlarını günlük/dakikalık sınıra saymaz (Groq Rate Limits dokümanı). false: bütçe hesabında önbellek tokenları düşülür. Groq yine de sınır hatası (429) verirse hat yedek modele geçer.",
       "jsonMode": true,
       "stopAtPercent": 90,
       "dailyLimits": {
