@@ -1,0 +1,16 @@
+{
+  "_note": "smartscroll işareti (A2 Basamak) — tek kaynak. İkon betiği (scripts/brand) ve uygulama içi BrandMark bu ölçüleri kullanır. Birim: 100x100 çizim alanı. gradient = colors.brandGradient ile aynı olmalı.",
+  "viewBox": 100,
+  "gradient": ["#FF7A45", "#FF3D7F", "#8B5CF6"],
+  "cards": [
+    { "x": 38, "y": 9, "w": 46, "h": 60, "r": 10, "opacity": 0.22 },
+    { "x": 28, "y": 17, "w": 48, "h": 64, "r": 10, "opacity": 0.45 },
+    { "x": 17, "y": 26, "w": 52, "h": 66, "r": 11, "opacity": 1 }
+  ],
+  "chevron": {
+    "points": [[31, 65], [43, 53], [55, 65]],
+    "strokeWidth": 7,
+    "color": "#FFFFFF"
+  },
+  "bounds": { "x": 17, "y": 9, "w": 67, "h": 83 }
+}
