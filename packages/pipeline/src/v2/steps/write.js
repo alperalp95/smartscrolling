@@ -11,9 +11,11 @@
 import { WRITE_MAX_TOKENS, buildRuleFixMessages, buildWritePrompt } from '../prompts/write.js';
 import { STATUS, forEachCandidate, newStats, nowIso, reject, roleMaxTokens } from './common.js';
 import { firstSentence, fold } from './fidelity.js';
+import { autoFixDraft } from './write-autofix.js';
 
 export const TITLE_MIN = 12;
-export const TITLE_MAX = 58;
+// Kod toleransı 70; yazar istemi hâlâ 12-58 hedefler (kısa yazsın). Akış kartı 3 satıra kadar gösterir.
+export const TITLE_MAX = 70;
 /** config.writing.minSentences / maxSentences yoksa kullanılır. */
 export const SENTENCES_MIN = 2;
 export const SENTENCES_MAX = 4;
@@ -397,12 +399,15 @@ function isSkip(json) {
 export async function writeWithRules(
   llm,
   messages,
-  { maxTokens = WRITE_MAX_TOKENS, limits, hook } = {},
+  { maxTokens = WRITE_MAX_TOKENS, limits, hook, support } = {},
 ) {
   let res = await llm.chat('writer', { messages, json: true, maxTokens });
   if (isSkip(res?.json))
     return { outcome: 'skip', reason: String(res.json.reason ?? '').slice(0, 200) };
   let draft = normalizeDraft(res?.json, { hook });
+  const fixed = autoFixDraft(draft, { hook, support, limits });
+  draft = fixed.draft;
+  const autofix = [...fixed.fixes];
   let violations = checkWriteRules(draft, limits);
   let rewrites = 0;
   if (violations.length > 0) {
@@ -415,6 +420,9 @@ export async function writeWithRules(
     if (isSkip(res?.json))
       return { outcome: 'skip', reason: String(res.json.reason ?? '').slice(0, 200) };
     draft = normalizeDraft(res?.json, { hook });
+    const fixed2 = autoFixDraft(draft, { hook, support, limits });
+    draft = fixed2.draft;
+    for (const f of fixed2.fixes) if (!autofix.includes(f)) autofix.push(f);
     violations = checkWriteRules(draft, limits);
     if (violations.length > 0) return { outcome: 'rules', violations };
   }
@@ -424,6 +432,7 @@ export async function writeWithRules(
     text: res?.text ?? JSON.stringify(res?.json ?? {}),
     model: res?.model ?? null,
     rewrites,
+    autofix,
   };
 }
 
@@ -472,7 +481,12 @@ export async function runWrite(deps, { limit = 50 } = {}) {
 
   await forEachCandidate(deps, cands, stats, async (cand) => {
     const { messages } = buildWritePrompt(writeInput(cand, limits));
-    const r = await writeWithRules(deps.llm, messages, { maxTokens, limits, hook: cand.hook_text });
+    const r = await writeWithRules(deps.llm, messages, {
+      maxTokens,
+      limits,
+      hook: cand.hook_text,
+      support: cand.support_paragraph,
+    });
     if (r.outcome === 'skip') {
       await reject(deps, cand, 'writer_skip', stats, {
         scores: { ...(cand.scores ?? {}), writer_skip: r.reason },
@@ -496,10 +510,9 @@ export async function runWrite(deps, { limit = 50 } = {}) {
       rewrites: r.rewrites,
       written_at: nowIso(deps.now),
     };
-    await deps.repo.updateCandidate(cand.id, {
-      status: STATUS.WRITTEN,
-      scores: { ...(cand.scores ?? {}), draft },
-    });
+    const scores = { ...(cand.scores ?? {}), draft };
+    if (r.autofix?.length > 0) scores.write_autofix = r.autofix;
+    await deps.repo.updateCandidate(cand.id, { status: STATUS.WRITTEN, scores });
     stats.advanced += 1;
   });
   return stats;
