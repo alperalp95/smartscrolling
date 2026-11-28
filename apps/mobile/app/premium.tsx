@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
+import { BrandMark } from '../components/brand/brand-mark';
 import { Button } from '../components/ui/button';
-import { GradientButton } from '../components/ui/gradient';
+import { GradientButton, GradientText } from '../components/ui/gradient';
 import { IconButton } from '../components/ui/icon-button';
 import { Screen } from '../components/ui/screen';
 import { showDialog } from '../src/lib/dialog';
@@ -21,10 +21,7 @@ import { colors, radius, space, type } from '../src/theme';
 
 const LOGO_SIZE = 56;
 const BENEFIT_ICON_SIZE = 28;
-const LOGO_ICON_SIZE = 28;
 const BENEFIT_GLYPH_SIZE = 18;
-const GRADIENT_START = { x: 0, y: 0 };
-const GRADIENT_END = { x: 1, y: 0 };
 
 const BENEFITS: {
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -140,15 +137,19 @@ export default function PremiumScreen() {
           />
         </View>
         <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-          <LinearGradient
-            colors={colors.brandGradient}
-            start={GRADIENT_START}
-            end={GRADIENT_END}
-            style={s.logo}
+          <View style={s.logo}>
+            <BrandMark size={LOGO_SIZE} />
+          </View>
+          <View
+            style={s.titleRow}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel="smartscroll Premium"
+            testID="premium-title"
           >
-            <Ionicons name="sparkles" size={LOGO_ICON_SIZE} color={colors.text} />
-          </LinearGradient>
-          <Text style={s.title}>SmartScrolling Premium</Text>
+            <Text style={s.title}>smartscroll</Text>
+            <GradientText style={s.title}>Premium</GradientText>
+          </View>
           <Text style={s.subtitle}>Tek seferlik ödeme, abonelik yok</Text>
           <Text style={s.price}>{priceLabel}</Text>
 
@@ -190,14 +191,8 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   topBar: { alignItems: 'flex-end', paddingHorizontal: space.screen, paddingVertical: space.sm },
   content: { alignItems: 'center', paddingHorizontal: space.screen, paddingTop: space.lg },
-  logo: {
-    width: LOGO_SIZE,
-    height: LOGO_SIZE,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.lg,
-  },
+  logo: { marginBottom: space.lg },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
   title: { ...type.cardTitle, color: colors.text, textAlign: 'center' },
   subtitle: {
     ...type.caption,

@@ -28,7 +28,7 @@ export function FtueModal() {
       visible={isFtueVisible}
       onClose={hideFtue}
       title="Scroll ederek öğren"
-      subtitle="SmartScrolling önce sana değeri gösterir. Feed'de keşfet, ilginç bilgi kartlarını aç. Hazır olduğunda hesabınla deneyimi büyüt."
+      subtitle="smartscroll önce sana değeri gösterir. Feed'de keşfet, ilginç bilgi kartlarını aç. Hazır olduğunda hesabınla deneyimi büyüt."
     >
       <View style={s.points}>
         {VALUE_POINTS.map((point) => (
