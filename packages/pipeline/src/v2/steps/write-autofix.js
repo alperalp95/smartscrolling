@@ -65,7 +65,9 @@ export function autoFixDraft(draft, { hook, support, limits } = {}) {
   const fixes = [];
   let out = { ...draft };
   if (typeof out.title === 'string') {
-    const title = fixTitleCase(out.title, { sources: [hook, support] });
+    // Kartın kendi Türkçe metni de kaynak: İngilizce kaynakta geçmeyen Türkçe özel adlar
+    // ("Osmanlı", "Berberi") metinde büyük harfle geçiyorsa başlıkta küçültülmez.
+    const title = fixTitleCase(out.title, { sources: [hook, support, out.content] });
     if (title !== out.title) {
       out = { ...out, title };
       fixes.push('title_case');

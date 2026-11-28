@@ -68,3 +68,12 @@ test('writeWithRules: 64 karakterli başlık kabul edilir', async () => {
   assert.equal(r.outcome, 'ok');
   assert.equal(llm.calls.length, 1);
 });
+
+test('autoFixDraft: kartın Türkçe metninde büyük geçen özel ad başlıkta korunur', () => {
+  const draft = {
+    title: 'Osmanlı Sultanı Yüzden Fazla Saat Kulesi Diktirdi',
+    content: 'Osmanlı İmparatorluğu genelinde yüzden fazla saat kulesi inşa edildi.',
+  };
+  const { draft: out } = autoFixDraft(draft, { hook: 'clock towers', support: 'clock towers' });
+  assert.equal(out.title, 'Osmanlı sultanı yüzden fazla saat kulesi diktirdi');
+});
