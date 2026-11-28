@@ -5,6 +5,7 @@ import { SHARE_CONFIG } from '../../src/config/share';
 import { type ShareVariant, shareCategoryLabel } from '../../src/lib/shareCard';
 import { colors, radius, share, space, type } from '../../src/theme';
 import type { FactType } from '../../src/types';
+import { BrandWordmark } from '../brand/brand-wordmark';
 import { GradientText } from '../ui/gradient';
 import { Media } from '../ui/media';
 
@@ -51,7 +52,9 @@ export const ShareCard = forwardRef<View, ShareCardProps>(function ShareCard(
         pointerEvents="none"
       />
 
-      <Text style={s.wordmark}>SmartScrolling</Text>
+      <View style={s.wordmark}>
+        <BrandWordmark size={type.screenTitle.fontSize} />
+      </View>
 
       <View style={s.middle}>
         <View style={[s.card, isPhoto ? s.cardPhoto : s.cardText]}>
@@ -88,7 +91,7 @@ export const ShareCard = forwardRef<View, ShareCardProps>(function ShareCard(
 
       <View style={s.cta} testID="share-card-cta">
         <LinearGradient colors={colors.brandGradient} start={start} end={end} style={s.ctaFill}>
-          <Text style={s.ctaLabel}>Devamı SmartScrolling'de</Text>
+          <Text style={s.ctaLabel}>Devamı smartscroll'da</Text>
         </LinearGradient>
       </View>
       <Text style={s.domain} testID="share-card-domain">
@@ -117,7 +120,7 @@ const s = StyleSheet.create({
   },
   glowTop: { top: -share.glowSize / 2, right: -share.glowSize / 2 },
   glowBottom: { bottom: -share.glowSize / 2, left: -share.glowSize / 2 },
-  wordmark: { ...type.screenTitle, color: colors.text },
+  wordmark: { alignSelf: 'flex-start' },
   middle: { flex: 1, justifyContent: 'center' },
   card: {
     backgroundColor: colors.shareCardBg,

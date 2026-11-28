@@ -10,12 +10,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppDialog } from '../components/app-dialog';
 import { AuthPromptModal } from '../components/auth-prompt-modal';
+import { AnimatedSplash } from '../components/brand/animated-splash';
 import { PremiumPromptModal } from '../components/premium-prompt-modal';
 import { initializeGoogleMobileAdsForDemoSmoke } from '../src/lib/adMob';
 import {
@@ -50,6 +51,8 @@ export default function RootLayout() {
   });
   // Font yüklenemezse sistem fontuyla açılır; açılış ekranında takılı kalmaz.
   const fontsReady = fontsLoaded || fontError != null;
+  // Açılış animasyonu uygulama ağacının üstünde çizilir; bitince ağaçtan çıkar.
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
     if (fontsReady) {
@@ -195,6 +198,7 @@ export default function RootLayout() {
       <AppDialog />
       <PremiumPromptModal />
       <StatusBar style="light" backgroundColor={colors.bg} />
+      {splashDone ? null : <AnimatedSplash onDone={() => setSplashDone(true)} />}
     </SafeAreaProvider>
   );
 }

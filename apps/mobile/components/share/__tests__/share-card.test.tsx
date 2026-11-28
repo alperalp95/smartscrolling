@@ -64,7 +64,7 @@ describe('ShareCard', () => {
       <ShareCard fact={makeFact({ category: 'bilim' })} variant="text" photoUri={null} />,
     );
     expect(getByTestId('share-card-category')).toHaveTextContent('BİLİM');
-    expect(getByTestId('share-card-cta')).toHaveTextContent("Devamı SmartScrolling'de");
+    expect(getByTestId('share-card-cta')).toHaveTextContent("Devamı smartscroll'da");
     expect(getByTestId('share-card-domain')).toHaveTextContent('smartscrolling.app');
     expect(queryByText(/dk/)).toBeNull();
   });

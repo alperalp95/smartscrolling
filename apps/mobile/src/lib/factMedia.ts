@@ -180,7 +180,7 @@ export const VISUAL_PRESETS: Record<
   'editorial-deep': {
     accent: '#93c5fd',
     overlay: 'rgba(12, 18, 32, 0.28)',
-    eyebrow: 'SmartScrolling',
+    eyebrow: 'smartscroll',
     gradientStart: '#0f172a',
     gradientEnd: '#1e293b',
   },

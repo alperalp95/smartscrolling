@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, space, type } from '../../src/theme';
+import { BrandWordmark } from '../brand/brand-wordmark';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Button } from '../ui/button';
 import { StatBlock } from '../ui/stat-block';
 
 // FactPost üst payı `topInset + 56` varsayar; bu değerle aynı olmalı.
 export const FEED_TOP_BAR_HEIGHT = 56;
+// Üst bardaki smartscroll yazısının boyu (dp).
+const WORDMARK_SIZE = 22;
 
 type FeedTopBarProps = {
   isSignedIn: boolean;
@@ -32,9 +35,7 @@ export function FeedTopBar({
   return (
     <SafeAreaView edges={['top']} style={s.wrap}>
       <View style={s.row}>
-        <Text style={s.title} accessibilityRole="header">
-          SmartScrolling
-        </Text>
+        <BrandWordmark size={WORDMARK_SIZE} accessibilityRole="header" />
         {isSignedIn ? (
           <TouchableOpacity
             testID="feed-streak"
@@ -81,7 +82,6 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: space.screen,
   },
-  title: { ...type.screenTitle, color: colors.text },
   streak: {
     flexDirection: 'row',
     alignItems: 'center',
