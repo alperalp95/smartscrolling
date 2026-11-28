@@ -103,6 +103,8 @@ export function FactPost({
   isAnimatingRef.current = isAnimating;
   const expand = useSharedValue(0);
   const mediaHeight = useSharedValue(0);
+  // 1 iken görselin boyu doğrudan animasyondan gelir (flex payından değil).
+  const mediaPinned = useSharedValue(0);
   const reduceMotionRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
   const isPaused = isExpanded || isPressing;
@@ -206,18 +208,28 @@ export function FactPost({
     }
   }, [isActive, expand]);
 
-  // Stil her zaman bağlı (sonradan eklenen animasyonlu stil uygulanmıyor). Kapalıyken sınır yok;
-  // açılırken üst sınır ölçülen boydan oran kadarına iner, görsel esnek kalır.
-  const mediaAnimatedStyle = useAnimatedStyle(() => ({
-    maxHeight:
-      expand.value === 0
-        ? MEDIA_UNBOUNDED
-        : interpolate(
-            expand.value,
-            [0, 1],
-            [mediaHeight.value, mediaHeight.value * MEDIA_EXPANDED_RATIO],
-          ),
-  }));
+  // Stil her zaman bağlı (sonradan eklenen animasyonlu stil uygulanmıyor). Kapalıyken görsel
+  // kalan alanı doldurur. Açma/kapama boyunca boyu ölçülen boydan oran kadarına doğrudan
+  // animasyonla iner; metin bloğu kalanı alır. (maxHeight + flex payı ilk karelerde sıçrama ve
+  // donma yapıyordu.)
+  // Sabitken min = max = animasyon değeri (flexBasis Reanimated'da uygulanmadı, boy 0'a düştü).
+  const collapsedMinHeight = height * MEDIA_MIN_RATIO;
+  const mediaAnimatedStyle = useAnimatedStyle(() => {
+    if (mediaPinned.value === 0) {
+      return { minHeight: collapsedMinHeight, maxHeight: MEDIA_UNBOUNDED };
+    }
+    const pinned = interpolate(
+      expand.value,
+      [0, 1],
+      [mediaHeight.value, mediaHeight.value * MEDIA_EXPANDED_RATIO],
+    );
+    return { minHeight: pinned, maxHeight: pinned };
+  });
+
+  // Kapanış React'te işlendikten sonra (metin bloğu yeniden kısaldıktan sonra) görsel flex'e döner.
+  useEffect(() => {
+    if (!isAnimating) mediaPinned.value = 0;
+  }, [isAnimating, mediaPinned]);
 
   const onMediaLayout = (e: LayoutChangeEvent) => {
     const h = e.nativeEvent.layout.height;
@@ -227,6 +239,8 @@ export function FactPost({
   const expandPost = () => {
     // Ölçüm gelmediyse görsel sıfıra inmesin: en az oran kadar yükseklik varsay.
     if (mediaHeight.value <= 0) mediaHeight.value = height * MEDIA_MIN_RATIO;
+    // Metin bloğu flex almadan önce görselin boyu sabitlenir: ilk karede sıçrama olmaz.
+    mediaPinned.value = 1;
     setIsExpanded(true);
   };
   const collapsePost = () => {
@@ -299,13 +313,7 @@ export function FactPost({
       onTouchEnd={() => setIsPressing(false)}
       onTouchCancel={() => setIsPressing(false)}
     >
-      <Reanimated.View
-        style={[
-          s.media,
-          { minHeight: isAnimating ? 0 : height * MEDIA_MIN_RATIO },
-          mediaAnimatedStyle,
-        ]}
-      >
+      <Reanimated.View style={[s.media, mediaAnimatedStyle]}>
         {/* Ölçüm düz View'de: animasyonlu kapta onLayout güvenilir gelmiyor. */}
         <View style={s.mediaFill} onLayout={onMediaLayout}>
           <Media
