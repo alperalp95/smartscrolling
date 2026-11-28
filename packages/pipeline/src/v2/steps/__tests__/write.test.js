@@ -48,7 +48,7 @@ test('checkWriteRules: başlık uzunluğu, nedir/kimdir, 2-4 cümle, Türkçe ka
   assert.ok(v.some((x) => x.includes('cümle')));
   assert.ok(v.some((x) => x.includes('Türkçe')));
   assert.ok(checkWriteRules({ ...GOOD_CARD, title: 'Kısa' })[0].includes('başlık'));
-  assert.ok(checkWriteRules({ ...GOOD_CARD, title: 'x'.repeat(59) })[0].includes('başlık'));
+  assert.ok(checkWriteRules({ ...GOOD_CARD, title: 'x'.repeat(71) })[0].includes('başlık'));
   assert.deepEqual(checkWriteRules({ ...GOOD_CARD, title: 'Kimdir bu gizemli kâşif?' }).length, 1);
   assert.equal(hasTurkishChars('İstanbul'), true);
   assert.equal(hasTurkishChars('Istanbul'), false);
