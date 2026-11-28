@@ -64,6 +64,7 @@ export default function RootLayout() {
   const setSession = useAuthStore((state) => state.setSession);
   const clearSavedFacts = useFeedStore((state) => state.clearSavedFacts);
   const syncSavedFacts = useFeedStore((state) => state.syncSavedFacts);
+  const initialLoadSettled = useFeedStore((state) => state.initialLoadSettled);
   const hydrateDailyGoal = useOnboardingStore((state) => state.hydrateDailyGoal);
   const hydrateInterestPicker = useOnboardingStore((state) => state.hydrateInterestPicker);
   const hydrateNotificationPreference = useOnboardingStore(
@@ -198,7 +199,9 @@ export default function RootLayout() {
       <AppDialog />
       <PremiumPromptModal />
       <StatusBar style="light" backgroundColor={colors.bg} />
-      {splashDone ? null : <AnimatedSplash onDone={() => setSplashDone(true)} />}
+      {splashDone ? null : (
+        <AnimatedSplash onDone={() => setSplashDone(true)} ready={initialLoadSettled} />
+      )}
     </SafeAreaProvider>
   );
 }

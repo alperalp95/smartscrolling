@@ -75,6 +75,7 @@ describe('feedStore endless shuffled feed', () => {
       isLoadingMore: false,
       isRefreshing: false,
       feedVersion: 0,
+      initialLoadSettled: false,
       feedRotationSeed: 4242,
     });
   });
@@ -187,5 +188,25 @@ describe('feedStore endless shuffled feed', () => {
     await useFeedStore.getState().fetchFacts({ reset: true });
     expect(useFeedStore.getState().isLoading).toBe(false);
     expect(useFeedStore.getState().facts).toEqual([]);
+  });
+
+  it('initialLoadSettled starts false and turns true after the first successful reset', async () => {
+    expect(useFeedStore.getState().initialLoadSettled).toBe(false);
+    await useFeedStore.getState().fetchFacts({ reset: true });
+    expect(useFeedStore.getState().initialLoadSettled).toBe(true);
+  });
+
+  it('initialLoadSettled turns true when the index query fails', async () => {
+    mockIndexError = { message: 'boom' };
+    await useFeedStore.getState().fetchFacts({ reset: true });
+    expect(useFeedStore.getState().initialLoadSettled).toBe(true);
+  });
+
+  it('initialLoadSettled stays true during a later refresh', async () => {
+    await useFeedStore.getState().fetchFacts({ reset: true });
+    const pending = useFeedStore.getState().refreshFacts();
+    expect(useFeedStore.getState().initialLoadSettled).toBe(true);
+    await pending;
+    expect(useFeedStore.getState().initialLoadSettled).toBe(true);
   });
 });

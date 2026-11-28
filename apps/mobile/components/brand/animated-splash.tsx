@@ -3,9 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { colors, space } from '../../src/theme';
@@ -14,8 +17,10 @@ import { BrandChevron, brandCardStyle } from './brand-mark';
 import { BrandWordmark } from './brand-wordmark';
 
 type AnimatedSplashProps = {
-  // Animasyon bitince, dokunulunca ya da hareketi azalt solması bitince bir kez çağrılır.
+  // Solma bitince, dokunulunca ya da geri tuşuyla bir kez çağrılır.
   onDone: () => void;
+  // İlk akış yüklemesi bitti mi. Giriş animasyonu bitince katman bunu bekler (en çok MAX_WAIT).
+  ready: boolean;
 };
 
 // Sistem açılışı (app.json splash imageWidth) ve onun oranı (scripts/brand/render-icons.js:
@@ -33,14 +38,16 @@ const WORDMARK_RISE = space.sm;
 // Ok zıplaması (çizim birimi, yukarı).
 const CHEVRON_HOP = 3;
 
-// Zaman çizelgesi (ms). Toplam 1200'ü geçmez.
+// Zaman çizelgesi (ms). Giriş 0-750; solma en erken 900'de başlar, akış hazırsa.
 const FAN_IN_END = 250; // arka kartlar ön kartın arkasına kayar
 const SETTLE_CARD1 = [250, 475] as const; // kart 1 yerine döner
 const SETTLE_CARD2 = [375, 600] as const; // kart 2 yerine döner
 const HOP = [550, 700] as const; // ok zıplar
 const WORDMARK_IN = [550, 750] as const; // yazı belirir
-const FADE_OUT = [900, 1200] as const; // tüm katman solar
-const TOTAL = 1200;
+const FADE_START_MIN = 900; // solma bundan erken başlamaz
+const FADE_DURATION = 300; // hazır olunca solma
+const MAX_WAIT = 4000; // akış hazır olmasa da solma en geç açılıştan bu kadar sonra başlar
+const HOP_LOOP = 800; // beklerken ok zıplamasının tekrar aralığı
 const TOUCH_FADE = 150; // dokununca solma
 const REDUCED_FADE = 200; // hareketi azalt solması
 
@@ -76,14 +83,17 @@ function fanStyle(
 
 // smartscroll açılış katmanı: sistem açılışındaki sabit işaretle başlar, kartlar yelpazelenip
 // yerine oturur, yazı belirir, katman solar. Uygulama ağacının üstünde, arkada yükleme sürerken çizilir.
-export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
+export function AnimatedSplash({ onDone, ready }: AnimatedSplashProps) {
   const reduceMotion = useReducedMotion();
   const t = useSharedValue(0);
   const dismiss = useSharedValue(1);
+  const hop = useSharedValue(0);
   const doneRef = useRef(false);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const [dismissing, setDismissing] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [maxElapsed, setMaxElapsed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const finish = useCallback(() => {
@@ -110,18 +120,47 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
     return () => sub.remove();
   }, [fadeAndFinish]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: geri çağrılar ve paylaşılan değerler kararlı; başlatma yalnız reduceMotion'a bağlı
+  // Giriş animasyonu ve bekleme sayaçları; solmayı aşağıdaki etki başlatır.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: paylaşılan değer kararlı; başlatma yalnız reduceMotion'a bağlı
   useEffect(() => {
-    if (reduceMotion) {
-      fadeAndFinish(REDUCED_FADE);
-    } else {
-      t.value = withTiming(TOTAL, { duration: TOTAL, easing: Easing.linear });
-      timerRef.current = setTimeout(finish, TOTAL);
+    if (!reduceMotion) {
+      t.value = withTiming(FADE_START_MIN, { duration: FADE_START_MIN, easing: Easing.linear });
     }
+    const minTimer = setTimeout(() => setMinElapsed(true), FADE_START_MIN);
+    const maxTimer = setTimeout(() => setMaxElapsed(true), MAX_WAIT);
     return () => {
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [reduceMotion]);
+
+  // Solma: akış hazır ve en az 900 ms geçti ya da MAX_WAIT doldu. Hareketi azaltta bekleme yok.
+  const startFade = reduceMotion ? ready || maxElapsed : (ready && minElapsed) || maxElapsed;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fadeAndFinish kararlı; yalnız startFade değişince çalışır
+  useEffect(() => {
+    if (startFade) fadeAndFinish(reduceMotion ? REDUCED_FADE : FADE_DURATION);
+  }, [startFade]);
+
+  // Giriş bitti, akış hazır değil: ok her HOP_LOOP'ta bir zıplar.
+  const waiting = !reduceMotion && minElapsed && !startFade;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: paylaşılan değer kararlı
+  useEffect(() => {
+    if (!waiting) return;
+    const half = (HOP[1] - HOP[0]) / 2;
+    hop.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: half, easing: Easing.linear }),
+        withTiming(0, { duration: half, easing: Easing.linear }),
+        withTiming(0, { duration: HOP_LOOP - 2 * half }),
+      ),
+      -1,
+    );
+    return () => {
+      cancelAnimation(hop);
+      hop.value = 0;
+    };
+  }, [waiting]);
 
   const scale = MARK_SIZE / brandMark.viewBox;
   const [back, middle, front] = brandMark.cards;
@@ -136,7 +175,8 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
   const chevronStyle = useAnimatedStyle(() => {
     const p = seg(t.value, HOP[0], HOP[1], false);
     const tri = 1 - Math.abs(2 * p - 1);
-    return { transform: [{ translateY: reduceMotion ? 0 : -CHEVRON_HOP * scale * tri }] };
+    const lift = Math.max(tri, hop.value);
+    return { transform: [{ translateY: reduceMotion ? 0 : -CHEVRON_HOP * scale * lift }] };
   });
 
   const wordmarkStyle = useAnimatedStyle(() => {
@@ -146,8 +186,7 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
   });
 
   const layerStyle = useAnimatedStyle(() => {
-    const timeline = reduceMotion ? 1 : 1 - seg(t.value, FADE_OUT[0], FADE_OUT[1], false);
-    return { opacity: Math.min(timeline, dismiss.value) };
+    return { opacity: dismiss.value };
   });
 
   return (

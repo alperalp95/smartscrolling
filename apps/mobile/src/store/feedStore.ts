@@ -15,6 +15,8 @@ interface FeedState {
   isRefreshing: boolean;
   /** Her başarılı reset bitişinde artar; liste buna bakıp başa döner. */
   feedVersion: number;
+  /** Uygulama açılışındaki ilk yükleme başarıyla ya da hatayla bitince true olur; sonra değişmez. */
+  initialLoadSettled: boolean;
   hasMore: boolean;
   feedRotationSeed: number;
   orderIds: string[];
@@ -143,6 +145,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   isLoadingMore: false,
   isRefreshing: false,
   feedVersion: 0,
+  initialLoadSettled: false,
   hasMore: true,
   feedRotationSeed: Math.floor(Math.random() * 1_000_000),
   orderIds: [],
@@ -189,7 +192,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
           console.log(
             `[Perf][Feed] request=${requestId} reset=${reset} offset=${offset} failed_after_ms=${Date.now() - startedAt}`,
           );
-          set({ isLoading: false, isRefreshing: false, isLoadingMore: false });
+          set({
+            isLoading: false,
+            isRefreshing: false,
+            isLoadingMore: false,
+            initialLoadSettled: true,
+          });
           return;
         }
 
@@ -226,7 +234,7 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
         isLoading: false,
         isRefreshing: false,
         isLoadingMore: false,
-        ...(reset ? { feedVersion: get().feedVersion + 1 } : {}),
+        ...(reset ? { feedVersion: get().feedVersion + 1, initialLoadSettled: true } : {}),
       });
       console.log(
         `[Perf][Feed] request=${requestId} reset=${reset} offset=${offset} rows=${nextPage.length} total=${facts.length} page_size=${pageSize} elapsed_ms=${elapsedMs}`,
@@ -242,7 +250,12 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       console.log(
         `[Perf][Feed] request=${requestId} reset=${reset} offset=${offset} exception_after_ms=${Date.now() - startedAt}`,
       );
-      set({ isLoading: false, isRefreshing: false, isLoadingMore: false });
+      set({
+        isLoading: false,
+        isRefreshing: false,
+        isLoadingMore: false,
+        initialLoadSettled: true,
+      });
     }
   },
 
