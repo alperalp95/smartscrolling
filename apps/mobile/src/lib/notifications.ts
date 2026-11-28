@@ -465,7 +465,7 @@ export async function cancelSmartScrollingScheduledNotifications(): Promise<Dail
 
     return {
       status: 'cancelled',
-      message: `${smartScrollingNotifications.length} SmartScrolling hatirlaticisi temizlendi.`,
+      message: `${smartScrollingNotifications.length} smartscroll hatırlatıcısı temizlendi.`,
     };
   } catch (error) {
     return {

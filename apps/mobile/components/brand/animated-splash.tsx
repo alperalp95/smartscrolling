@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -18,9 +18,13 @@ type AnimatedSplashProps = {
   onDone: () => void;
 };
 
-// İşaret kutusunun kenarı (dp). Sistem açılışıyla (app.json splash imageWidth 200) aynı boyda
-// çizilir; böylece sistem karesinden animasyona geçerken işaret yerinden oynamaz.
-const MARK_SIZE = 200;
+// Sistem açılışı (app.json splash imageWidth) ve onun oranı (scripts/brand/render-icons.js:
+// işaretin uzun kenarı görselin %80'i). Aynı ölçekte çizilir; sistem karesinden animasyona
+// geçerken işaret yerinden oynamaz.
+const SYSTEM_SPLASH_IMAGE_WIDTH = 200;
+const SYSTEM_SPLASH_MARK_RATIO = 0.8;
+const MARK_SIZE =
+  (SYSTEM_SPLASH_IMAGE_WIDTH * SYSTEM_SPLASH_MARK_RATIO * brandMark.viewBox) / brandMark.bounds.h;
 // Yazı boyu ve işaretle yazı arası boşluk.
 const WORDMARK_SIZE = space.xxxl;
 const WORDMARK_GAP = space.xl;
@@ -77,23 +81,36 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
   const t = useSharedValue(0);
   const dismiss = useSharedValue(1);
   const doneRef = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  const [dismissing, setDismissing] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const finish = useCallback(() => {
     if (doneRef.current) return;
     doneRef.current = true;
-    onDone();
-  }, [onDone]);
+    onDoneRef.current();
+  }, []);
 
   const fadeAndFinish = useCallback(
     (duration: number) => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      setDismissing(true);
       dismiss.value = withTiming(0, { duration });
       timerRef.current = setTimeout(finish, duration);
     },
     [dismiss, finish],
   );
 
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      fadeAndFinish(TOUCH_FADE);
+      return true;
+    });
+    return () => sub.remove();
+  }, [fadeAndFinish]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: geri çağrılar ve paylaşılan değerler kararlı; başlatma yalnız reduceMotion'a bağlı
   useEffect(() => {
     if (reduceMotion) {
       fadeAndFinish(REDUCED_FADE);
@@ -104,7 +121,7 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [reduceMotion, t, fadeAndFinish, finish]);
+  }, [reduceMotion]);
 
   const scale = MARK_SIZE / brandMark.viewBox;
   const [back, middle, front] = brandMark.cards;
@@ -134,7 +151,7 @@ export function AnimatedSplash({ onDone }: AnimatedSplashProps) {
   });
 
   return (
-    <Animated.View style={[s.layer, layerStyle]} pointerEvents="auto">
+    <Animated.View style={[s.layer, layerStyle]} pointerEvents={dismissing ? 'none' : 'auto'}>
       <Pressable
         testID="animated-splash"
         accessible={false}
