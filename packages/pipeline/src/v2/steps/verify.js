@@ -24,6 +24,7 @@ import { WRITE_MAX_TOKENS, buildRepairMessages, buildWritePrompt } from '../prom
 import { STATUS, forEachCandidate, newStats, nowIso, reject, roleMaxTokens } from './common.js';
 import { cardText } from './dedup-card.js';
 import { checkFidelity, fidelityProblems } from './fidelity.js';
+import { autoFixDraft } from './write-autofix.js';
 import { checkWriteRules, normalizeDraft, writeInput, writingLimits } from './write.js';
 
 const VERDICT_ALIASES = {
@@ -197,7 +198,11 @@ export async function runVerify(deps, { limit = 50 } = {}) {
         });
         return;
       }
-      const repaired = normalizeDraft(res?.json, { hook: cand.hook_text });
+      const repaired = autoFixDraft(normalizeDraft(res?.json, { hook: cand.hook_text }), {
+        hook: cand.hook_text,
+        support,
+        limits,
+      }).draft;
       const violations = checkWriteRules(repaired, limits);
       if (violations.length > 0) {
         await reject(deps, cand, 'write_rules', stats, {

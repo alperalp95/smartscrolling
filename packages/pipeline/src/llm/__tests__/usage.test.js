@@ -124,7 +124,7 @@ test('parseOpenAiChatResponse: input_tokens_details varyantını da okur', () =>
   assert.deepEqual(out.usage, { inputTokens: 500, outputTokens: 20, cachedTokens: 300 });
 });
 
-test('tracker: cachedTokens model kovasında ayrı toplanır, tokens değişmez', async () => {
+test('tracker: cachedTokens model kovasında ham toplanır; Groq’ta bütçeye sayılmaz', async () => {
   const { providers } = realConfig();
   const tracker = createUsageTracker({
     providers,
@@ -137,7 +137,7 @@ test('tracker: cachedTokens model kovasında ayrı toplanır, tokens değişmez'
     cachedTokens: 1400,
   });
   const m = (await tracker.snapshot()).providers.groq.models['openai/gpt-oss-120b'];
-  assert.equal(m.tokens, 2700);
+  assert.equal(m.tokens, 1300);
   assert.equal(m.inputTokens, 2400);
   assert.equal(m.cachedInputTokens, 1400);
 });
@@ -181,5 +181,61 @@ test('tracker: eski kayıtta cachedInputTokens alanı yoksa hata vermez ve 0 say
   });
   m = (await tracker.snapshot()).providers.groq.models['openai/gpt-oss-120b'];
   assert.equal(m.cachedInputTokens, 6);
-  assert.equal(m.tokens, 130);
+  assert.equal(m.tokens, 124);
+});
+
+const GROQ_LIMITS = {
+  groq: {
+    cachedTokensCountTowardLimits: false,
+    stopAtPercent: 90,
+    dailyLimits: { perModel: { tokens: 1000 } },
+  },
+  gemini: { stopAtPercent: 90, dailyLimits: { perModel: { tokens: 1000 } } },
+};
+
+test('record: groq önbellek tokenları bütçeden düşülür, ham alanlar korunur', async () => {
+  const tracker = createUsageTracker({
+    providers: GROQ_LIMITS,
+    store: createMemoryUsageStore(),
+    now: () => NOW,
+  });
+  await tracker.record('groq', 'm', { inputTokens: 1000, outputTokens: 200, cachedTokens: 600 });
+  const g = (await tracker.snapshot()).providers.groq;
+  assert.equal(g.models.m.tokens, 600);
+  assert.equal(g.tokens, 600);
+  assert.equal(g.models.m.inputTokens, 1000);
+  assert.equal(g.models.m.cachedInputTokens, 600);
+});
+
+test('record: alan yoksa (gemini) önbellek düşülmez', async () => {
+  const tracker = createUsageTracker({
+    providers: GROQ_LIMITS,
+    store: createMemoryUsageStore(),
+    now: () => NOW,
+  });
+  await tracker.record('gemini', 'm', { inputTokens: 1000, outputTokens: 200, cachedTokens: 600 });
+  assert.equal((await tracker.snapshot()).providers.gemini.models.m.tokens, 1200);
+});
+
+test('record: cached > input+output tokens artışını 0 altına düşürmez', async () => {
+  const tracker = createUsageTracker({
+    providers: GROQ_LIMITS,
+    store: createMemoryUsageStore(),
+    now: () => NOW,
+  });
+  await tracker.record('groq', 'm', { inputTokens: 100, outputTokens: 50, cachedTokens: 900 });
+  assert.equal((await tracker.snapshot()).providers.groq.models.m.tokens, 0);
+});
+
+test('check: önbellek düşülmüş toplam eşik altındaysa allowed', async () => {
+  const tracker = createUsageTracker({
+    providers: GROQ_LIMITS,
+    store: createMemoryUsageStore(),
+    now: () => NOW,
+  });
+  // Ham 1200 >= 900 eşiği; sayılan 600 < 900.
+  await tracker.record('groq', 'm', { inputTokens: 1000, outputTokens: 200, cachedTokens: 600 });
+  assert.equal((await tracker.check('groq', 'm')).allowed, true);
+  await tracker.record('gemini', 'm', { inputTokens: 1000, outputTokens: 200, cachedTokens: 600 });
+  assert.equal((await tracker.check('gemini', 'm')).allowed, false);
 });

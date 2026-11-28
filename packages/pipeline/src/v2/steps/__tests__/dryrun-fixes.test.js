@@ -411,9 +411,10 @@ test('madde 7 · "Her Kelimesi Büyük" başlık kural ihlali → tek yeniden ya
     writer: [{ ...GOOD_CARD, title: 'Ahtapotun Üç Ayrı Kalbi Var' }, GOOD_CARD],
   });
   await runWrite(deps({ llm, repo }));
-  assert.equal(llm.count('writer'), 2);
-  assert.match(llm.calls[1].messages.at(-1).content, /cümle düzeninde/);
-  assert.equal(repo.get('w1').scores.draft.title, GOOD_CARD.title);
+  // V2-18b: "Her Kelimesi Büyük" başlık artık LLM turu harcamadan kodla düzeltilir.
+  assert.equal(llm.count('writer'), 1);
+  assert.equal(repo.get('w1').scores.draft.title, 'Ahtapotun üç ayrı kalbi var');
+  assert.deepEqual(repo.get('w1').scores.write_autofix, ['title_case']);
 });
 
 // --- Madde 8: puanlayıcı kalibrasyonu -----------------------------------------------------

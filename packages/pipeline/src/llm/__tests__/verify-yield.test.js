@@ -100,7 +100,7 @@ function expectError(mutate, pattern) {
 
 test('config doğrulama: writing.minSentences / maxSentences', () => {
   assert.deepEqual(validateConfig(raw()).writing, {
-    minSentences: 3,
+    minSentences: 2,
     maxSentences: 5,
     maxWrittenBacklog: 40,
   });

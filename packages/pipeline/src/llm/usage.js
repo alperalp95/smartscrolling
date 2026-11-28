@@ -1,6 +1,6 @@
 // src/llm/usage.js
 // Günlük bütçe sayacı: sağlayıcı/model başına istek + token (Cloudflare için Neuron tahmini).
-// stopAtPercent'e gelen sağlayıcı/model o gün için atlanır.
+// stopAtPercent'e gelen sağlayıcı/model o gün için atlanır. `tokens` = bütçeye sayılan token.
 // Saklama enjekte edilir (usageStore): bellek içi, JSON dosya ya da `pipeline_state` (DB; GitHub Actions).
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -225,7 +225,10 @@ export function createUsageTracker({ providers, store, now = () => Date.now() })
       const d = await current();
       const p = providerBucket(d, provider);
       const m = modelBucket(d, provider, model);
-      const tokens = inputTokens + outputTokens;
+      // `tokens` = bütçeye sayılan token. Groq önbellekten gelen girdiyi sınıra saymaz;
+      // bu yüzden o sağlayıcıda önbellek tokenları düşülür (ham değerler ayrı alanlarda kalır).
+      const countsCached = providers[provider]?.cachedTokensCountTowardLimits !== false;
+      const tokens = Math.max(0, inputTokens + outputTokens - (countsCached ? 0 : cachedTokens));
       const n = neurons ?? estimateNeurons(provider, model, inputTokens, outputTokens) ?? 0;
       for (const b of [p, m]) {
         b.requests += requests;
