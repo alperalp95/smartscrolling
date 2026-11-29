@@ -34,7 +34,7 @@ test(
     assert.equal(wf.concurrency.group, 'content-v2');
     const job = wf.jobs.run;
     assert.equal(job.if, GATE);
-    assert.equal(job['timeout-minutes'], 120);
+    assert.equal(job['timeout-minutes'], 240);
     for (const key of [
       'SUPABASE_URL',
       'SUPABASE_SERVICE_ROLE_KEY',

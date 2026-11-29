@@ -149,3 +149,36 @@ test('runVerify: dedup_card işareti olmayan written adayı almaz; verifier tük
   assert.equal(repo2.get('v1').status, 'written');
   assert.equal(repo2.get('v1').attempts, 0);
 });
+
+test('runVerify: onarımda yazar zinciri tükenirse sadece o aday ertelenir, diğerleri doğrulanır', async () => {
+  const cand = (id) =>
+    baseCandidate({
+      id,
+      status: 'written',
+      support_paragraph: SUPPORT,
+      scores: {
+        category: '🔬 BİLİM',
+        wow: 8,
+        draft: { ...GOOD_CARD, content_hash: contentHash(cardText(GOOD_CARD)), rewrites: 0 },
+        dedup_card: { verdict: 'unique', reason: 'no_match' },
+        draft_embedding: [1, 0, 0],
+      },
+    });
+  const repo = createMemoryStepsRepo({ candidates: [cand('r1'), cand('r2'), cand('r3')] });
+  const llm = fakeLlm({
+    verifier: [
+      { claims: [S('üç kalp'), X('kalpler 9 tane')] }, // r1: onarım ister
+      { claims: [S('üç kalp'), S('mavi kan')] }, // r2: temiz
+      { claims: [X('kalpler 9 tane')] }, // r3: onarım ister (yazar çağrılmaz)
+    ],
+    writer: () => exhausted('writer'),
+  });
+  const stats = await runVerify(deps({ llm, repo }));
+  assert.equal(repo.get('r1').status, 'written');
+  assert.equal(repo.get('r1').attempts, 0);
+  assert.equal(repo.get('r2').status, 'verified');
+  assert.equal(repo.get('r3').status, 'written');
+  assert.equal(stats.deferred, 2);
+  assert.equal(llm.count('writer'), 1);
+  assert.equal(llm.count('verifier'), 3);
+});
