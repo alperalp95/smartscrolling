@@ -70,9 +70,19 @@ function renderPost(item: FactType, overrides: Partial<FactPostProps> = {}) {
 }
 
 describe('FactPost', () => {
-  it('shows the media fallback when there is no media_url or visual_key', () => {
-    const { getByTestId } = renderPost(makeFact());
-    expect(getByTestId('media-fallback')).toBeTruthy();
+  it('shows the quote panel (not the media fallback) when there is no image', () => {
+    const { getByTestId, queryByTestId, getAllByText } = renderPost(makeFact());
+    expect(getByTestId('feed-quote-panel')).toBeTruthy();
+    expect(queryByTestId('media-fallback')).toBeNull();
+    expect(getAllByText('Başlık').length).toBe(1);
+  });
+
+  it('keeps the title in the text block and no panel when the card has an image', () => {
+    const { queryByTestId, getAllByText } = renderPost(
+      makeFact({ media_url: 'https://example.com/a.jpg' }),
+    );
+    expect(queryByTestId('feed-quote-panel')).toBeNull();
+    expect(getAllByText('Başlık').length).toBe(1);
   });
 
   it('shows "devamı" only when the body really overflows, and expands on press', () => {

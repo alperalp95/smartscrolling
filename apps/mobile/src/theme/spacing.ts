@@ -20,6 +20,10 @@ export const reader = {
   coverRatio: 0.3,
 } as const;
 
+// Akıştaki resimsiz kartın alıntı paneli: zemindeki renkli ışık lekelerinin çapı ve görünürlüğü
+// (0 = yok, 1 = tam). Paylaşım görseli diliyle aynı.
+export const quotePanel = { glowSize: 260, glowOpacity: 0.3 } as const;
+
 // Paylaşım görseli ölçüleri (dp). Görsel 360x640 çizilir, 1080x1920 PNG olarak kaydedilir.
 export const share = {
   // Görselin genişliği ve yüksekliği.

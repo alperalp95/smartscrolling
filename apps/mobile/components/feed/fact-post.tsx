@@ -26,6 +26,7 @@ import { Button } from '../ui/button';
 import { GradientButton, GradientText } from '../ui/gradient';
 import { IconButton } from '../ui/icon-button';
 import { Media } from '../ui/media';
+import { FactQuotePanel } from './fact-quote-panel';
 
 export type FactReviewVerdict = 'good' | 'bad' | 'unsure';
 
@@ -112,6 +113,7 @@ export function FactPost({
   const [, setMediaErrorTick] = useState(0);
   const [fullLineCount, setFullLineCount] = useState(0);
   const media = resolveFactMedia(item);
+  const hasImage = !!(media.uri || media.localSource);
   const minutes = Math.max(1, Math.round((item.read_time_sq || 15) / 60));
   const meta = `${item.category.toLocaleUpperCase('tr-TR')} · ${minutes} dk`;
   const hasMore = fullLineCount > previewLineCount;
@@ -316,18 +318,22 @@ export function FactPost({
       <Reanimated.View style={[s.media, mediaAnimatedStyle]}>
         {/* Ölçüm düz View'de: animasyonlu kapta onLayout güvenilir gelmiyor. */}
         <View style={s.mediaFill} onLayout={onMediaLayout}>
-          <Media
-            uri={media.uri}
-            localSource={media.localSource ?? undefined}
-            category={item.category}
-            style={s.mediaFill}
-            onError={() => {
-              if (media.uri) {
-                failedRemoteImageUrls.add(media.uri);
-                setMediaErrorTick((n) => n + 1);
-              }
-            }}
-          />
+          {hasImage ? (
+            <Media
+              uri={media.uri}
+              localSource={media.localSource ?? undefined}
+              category={item.category}
+              style={s.mediaFill}
+              onError={() => {
+                if (media.uri) {
+                  failedRemoteImageUrls.add(media.uri);
+                  setMediaErrorTick((n) => n + 1);
+                }
+              }}
+            />
+          ) : (
+            <FactQuotePanel meta={meta} title={item.title} />
+          )}
         </View>
         <View style={s.progressTrack}>{progressFill}</View>
         {/* Açıkken görsele dokunmak kartı eski haline döndürür (Kapat butonu yok). */}
@@ -377,7 +383,7 @@ export function FactPost({
       </View>
 
       <View style={[s.text, isAnimating && s.textGrow]}>
-        <GradientText style={type.meta}>{meta}</GradientText>
+        {hasImage ? <GradientText style={type.meta}>{meta}</GradientText> : null}
         {reviewToolbar}
         <ScrollView
           ref={scrollRef}
@@ -389,9 +395,11 @@ export function FactPost({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[s.expandedContent, isExpanded && s.expandedContentFill]}
         >
-          <Text style={s.title} numberOfLines={isAnimating ? undefined : 3}>
-            {item.title}
-          </Text>
+          {hasImage ? (
+            <Text style={s.title} numberOfLines={isAnimating ? undefined : 3}>
+              {item.title}
+            </Text>
+          ) : null}
           <Pressable
             onPress={expandPost}
             disabled={isAnimating}
