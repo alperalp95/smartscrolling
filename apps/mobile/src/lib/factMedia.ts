@@ -450,10 +450,7 @@ export function resolveFactMedia(fact: FactType): {
   const local = remote ? null : resolveMediaSource(fact.media_url);
   if (local) return { uri: null, localSource: local };
 
-  // Görsel yoksa, ön ayarın yerel görseli (varsa) kullanılır.
-  if (fact.visual_key) {
-    const imageKey = VISUAL_PRESETS[fact.visual_key]?.imageKey;
-    if (imageKey) return { uri: null, localSource: LOCAL_IMAGES[imageKey] ?? null };
-  }
+  // Kartın kendi görseli yoksa hazır (stok) görsel kullanılmaz: konuyla ilgisiz görünüyordu.
+  // Akış bu durumda alıntı panelini, diğer ekranlar kategori ikonunu gösterir.
   return { uri: null, localSource: null };
 }
