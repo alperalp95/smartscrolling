@@ -26,7 +26,19 @@ const GRANT_TYPES = new Set([
   'TEMPORARY_ENTITLEMENT_GRANT',
 ]);
 
-export const PREMIUM_ENTITLEMENT_ID = 'premium';
+// RevenueCat'te premium sayılan entitlement adları. Uygulama `SmartScroll Pro` kullanır
+// (apps/mobile/app.json → extra.revenueCatEntitlementId); `premium` eski ad, geriye uyum için.
+// Supabase secret `REVENUECAT_ENTITLEMENT_IDS` (virgülle ayrılmış) verilirse bu liste yerine o kullanılır.
+export const DEFAULT_PREMIUM_ENTITLEMENT_IDS: readonly string[] = ['SmartScroll Pro', 'premium'];
+
+/** Virgülle ayrılmış entitlement adlarını listeye çevirir; boşsa varsayılan liste. */
+export function parseEntitlementIds(raw: string | null | undefined): string[] {
+  const ids = (raw ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return ids.length > 0 ? ids : [...DEFAULT_PREMIUM_ENTITLEMENT_IDS];
+}
 
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
@@ -42,23 +54,29 @@ export function resolveUserId(event: RevenueCatEvent): string | null {
   return null;
 }
 
-function entitlementsAllowPremium(ids: string[] | null | undefined): boolean {
+function entitlementsAllowPremium(
+  ids: string[] | null | undefined,
+  premiumIds: readonly string[],
+): boolean {
   if (!Array.isArray(ids) || ids.length === 0) return true;
-  return ids.includes(PREMIUM_ENTITLEMENT_ID);
+  return ids.some((id) => premiumIds.includes(id));
 }
 
-export function decidePremium(event: RevenueCatEvent): PremiumDecision {
+export function decidePremium(
+  event: RevenueCatEvent,
+  premiumIds: readonly string[] = DEFAULT_PREMIUM_ENTITLEMENT_IDS,
+): PremiumDecision {
   const type = typeof event.type === 'string' ? event.type : 'UNKNOWN';
 
   if (GRANT_TYPES.has(type)) {
-    if (!entitlementsAllowPremium(event.entitlement_ids)) {
+    if (!entitlementsAllowPremium(event.entitlement_ids, premiumIds)) {
       return { action: 'ignore', reason: 'other_entitlement' };
     }
     return { action: 'set', premium: true };
   }
 
   if (type === 'EXPIRATION') {
-    if (!entitlementsAllowPremium(event.entitlement_ids)) {
+    if (!entitlementsAllowPremium(event.entitlement_ids, premiumIds)) {
       return { action: 'ignore', reason: 'other_entitlement' };
     }
     return { action: 'set', premium: false };

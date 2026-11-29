@@ -5,6 +5,7 @@ import {
   checkWebhookAuth,
   decidePremium,
   mergeAppMetadata,
+  parseEntitlementIds,
   resolveUserId,
 } from './logic.ts';
 
@@ -52,7 +53,10 @@ Deno.serve(async (req) => {
   }
 
   const type = String(event.type ?? 'UNKNOWN');
-  const decision = decidePremium(event);
+  const decision = decidePremium(
+    event,
+    parseEntitlementIds(Deno.env.get('REVENUECAT_ENTITLEMENT_IDS')),
+  );
   if (decision.action === 'ignore') {
     console.log('[revenuecat-webhook] ignored', type, decision.reason);
     return json({ ignored: decision.reason });
