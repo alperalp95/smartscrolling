@@ -21,7 +21,16 @@
 import { contentHash } from '../../dedup/index.js';
 import { VERIFY_MAX_TOKENS, buildVerifyPrompt } from '../prompts/verify.js';
 import { WRITE_MAX_TOKENS, buildRepairMessages, buildWritePrompt } from '../prompts/write.js';
-import { STATUS, forEachCandidate, newStats, nowIso, reject, roleMaxTokens } from './common.js';
+import {
+  STATUS,
+  forEachCandidate,
+  isExhausted,
+  markDeferred,
+  newStats,
+  nowIso,
+  reject,
+  roleMaxTokens,
+} from './common.js';
 import { cardText } from './dedup-card.js';
 import { checkFidelity, fidelityProblems } from './fidelity.js';
 import { autoFixDraft } from './write-autofix.js';
@@ -146,6 +155,8 @@ export async function runVerify(deps, { limit = 50 } = {}) {
   const verifyMax = roleMaxTokens(deps.config, 'verifier', VERIFY_MAX_TOKENS);
   const writeMax = roleMaxTokens(deps.config, 'writer', WRITE_MAX_TOKENS);
   const limits = writingLimits(deps.config);
+  /** Onarım sırasında yazar zinciri tükenirse burada tutulur (bu run'da yeni yazar çağrısı yapılmaz). */
+  let writerOut = null;
 
   await forEachCandidate(deps, cands, stats, async (cand) => {
     let draft = cand.scores?.draft;
@@ -182,12 +193,26 @@ export async function runVerify(deps, { limit = 50 } = {}) {
         ...(first.title_match === false ? { title: true } : {}),
         ...(fid1.ok ? {} : { fidelity: true }),
       };
+      // Yazar zinciri tükendiyse sadece onarım isteyen bu aday ertelenir ('written' kalır);
+      // onarım gerekmeyen adaylar doğrulanmaya devam eder (doğrulayıcı başka sağlayıcıda).
+      if (writerOut) {
+        stats.deferred += 1;
+        return;
+      }
       const { messages } = buildWritePrompt(writeInput(cand, limits));
-      const res = await deps.llm.chat('writer', {
-        messages: [...messages, ...buildRepairMessages(draftJson(draft), problems, limits)],
-        json: true,
-        maxTokens: writeMax,
-      });
+      let res;
+      try {
+        res = await deps.llm.chat('writer', {
+          messages: [...messages, ...buildRepairMessages(draftJson(draft), problems, limits)],
+          json: true,
+          maxTokens: writeMax,
+        });
+      } catch (err) {
+        if (!isExhausted(err) || err.role !== 'writer') throw err;
+        writerOut = err;
+        markDeferred(deps, stats, err, 1);
+        return;
+      }
       if (res?.json?.skip === true || res?.json?.skip === 'true') {
         await reject(deps, cand, 'writer_skip', stats, {
           scores: {
