@@ -263,28 +263,91 @@ describe('SeriesReaderScreen', () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
-  it('premium görünürken 4. kart boş gelirse oturumu bir kez yeniler ve yeniden çeker', async () => {
-    useAuthStore.setState({ hasPremium: true } as never);
-    const { findByTestId } = renderReader();
-    await findByTestId('series-reader');
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mockCards).toHaveBeenCalledTimes(2));
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  it('yüklenirken görünür yükleme durumu çıkar', async () => {
+    mockSeries.mockReturnValue(new Promise(() => {}));
+    const { getByTestId, getByText } = renderReader();
+    expect(getByTestId('series-loading')).toBeTruthy();
+    expect(getByText('Seri yükleniyor…')).toBeTruthy();
   });
 
-  it('premium ama belirteç eskiyse bilgi sayfası çıkar; yeniden dene oturumu tekrar yeniler; ilerleme düşmez', async () => {
-    mockParams = { slug: 'galata-kulesi', from: '10' };
-    useAuthStore.setState({ hasPremium: true } as never);
-    const { findByTestId, getByText, queryByTestId } = renderReader();
-    await findByTestId('series-pending');
-    expect(queryByTestId('series-lock')).toBeNull();
-    expect(getByText('Premium erişimin hazırlanıyor')).toBeTruthy();
-    expect(getByText('Birkaç saniye sonra yeniden dene.')).toBeTruthy();
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
-    viewItem(2);
-    expect(mockSave).not.toHaveBeenCalled();
-    fireEvent.press(getByText('Yeniden dene'));
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(2));
+  describe('premium bekleme durumu', () => {
+    const flush = async (ms = 0) => {
+      // Yükleme zinciri birkaç mikro görev turu sürer; her turdan sonra süre ilerletilir.
+      for (let round = 0; round < 4; round++) {
+        await act(async () => {
+          jest.advanceTimersByTime(round === 0 ? ms : 0);
+        });
+      }
+    };
+    beforeEach(() => {
+      jest.useFakeTimers();
+      useAuthStore.setState({ hasPremium: true } as never);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('bekleme sayfası oturum yenilemesi çözülmeden hemen görünür', async () => {
+      mockRefresh.mockImplementationOnce(() => new Promise(() => {}));
+      const { getByTestId, getByText, queryByTestId } = renderReader();
+      await flush();
+      expect(getByTestId('series-pending')).toBeTruthy();
+      expect(queryByTestId('series-loading')).toBeNull();
+      expect(getByText('Premium erişimin hazırlanıyor')).toBeTruthy();
+      expect(getByText('Ödemen alındı, içerik birkaç saniye içinde açılacak.')).toBeTruthy();
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('?from=10 ve eksik kartta başlık istenen konumu gösterir, ilerleme düşmez', async () => {
+      mockParams = { slug: 'galata-kulesi', from: '10' };
+      const { getByText } = renderReader();
+      await flush();
+      expect(getByText('Galata Kulesi · 10 / 31')).toBeTruthy();
+      viewItem(2);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it('otomatik denemede kartlar tamamlanınca bekleme kalkar ve istenen karta gider', async () => {
+      mockParams = { slug: 'galata-kulesi', from: '10' };
+      mockCards
+        .mockResolvedValueOnce(cards(3))
+        .mockResolvedValueOnce(cards(3))
+        .mockResolvedValue(cards(31));
+      const { queryByTestId, getByText } = renderReader();
+      await flush();
+      expect(queryByTestId('series-pending')).toBeTruthy();
+      await flush(3000);
+      expect(queryByTestId('series-pending')).toBeNull();
+      expect(mockScrollToIndex).toHaveBeenCalledWith({ index: 9, animated: false });
+      expect(getByText('Galata Kulesi · 10 / 31')).toBeTruthy();
+      mockSave.mockClear();
+      viewItem(4);
+      expect(mockSave).toHaveBeenCalledWith('g', 5, 31, null);
+    });
+
+    it('tüm denemeler eksikse son metin çıkar; yeniden dene döngüyü baştan başlatır', async () => {
+      const { getByText } = renderReader();
+      await flush();
+      await flush(3000);
+      await flush(6000);
+      await flush(12000);
+      expect(mockRefresh).toHaveBeenCalledTimes(4);
+      expect(getByText('Hâlâ hazır değil. Biraz sonra yeniden dene.')).toBeTruthy();
+      fireEvent.press(getByText('Yeniden dene'));
+      await flush();
+      expect(mockRefresh).toHaveBeenCalledTimes(5);
+      expect(getByText('Ödemen alındı, içerik birkaç saniye içinde açılacak.')).toBeTruthy();
+    });
+
+    it('unmount sonrası bekleyen zamanlayıcı yeni çağrı yapmaz', async () => {
+      const { unmount } = renderReader();
+      await flush();
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+      unmount();
+      await flush(30000);
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+      expect(mockCards).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('premium ve tüm kartlar geliyorsa oturum yenilenmez', async () => {
