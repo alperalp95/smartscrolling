@@ -320,9 +320,12 @@ describe('SeriesReaderScreen', () => {
       expect(queryByTestId('series-pending')).toBeNull();
       expect(mockScrollToIndex).toHaveBeenCalledWith({ index: 9, animated: false });
       expect(getByText('Galata Kulesi · 10 / 31')).toBeTruthy();
+      // Kartlar dolduğu an liste bir an eski bekleme sırasında (4. kart) durur: geri ilerleme yazılmaz.
       mockSave.mockClear();
-      viewItem(4);
-      expect(mockSave).toHaveBeenCalledWith('g', 5, 31, null);
+      viewItem(3);
+      expect(mockSave).not.toHaveBeenCalled();
+      viewItem(9);
+      expect(mockSave).toHaveBeenCalledWith('g', 10, 31, null);
     });
 
     it('tüm denemeler eksikse son metin çıkar; yeniden dene döngüyü baştan başlatır', async () => {

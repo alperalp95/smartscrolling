@@ -189,7 +189,8 @@ export default function SeriesReaderScreen() {
       }
       if (cancelled) return;
       if (fetched && fetched.length >= detail.cardCount) {
-        saveFloor.current = 0;
+        // saveFloor korunur: kartlar dolduğu an liste bir an eski bekleme sırasındaki karttadır
+        // (istenen konumun gerisi); oraya ilerleme yazılmasın.
         fillScroll.current = true;
         setCards(fetched);
         setPending(false);
