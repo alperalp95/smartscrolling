@@ -79,6 +79,7 @@ Gerçek alan adı alındığında `baseUrl` ve `displayDomain` aynı alan adına
 - beğeni durumu hâlâ yerel; kaydetme oturum varken sunucuda tutulur
 - `src/types/supabase.ts` otomatik üretilmiş tipler; kitap tabloları kaldırıldıktan sonra yeniden üretilmeli
 - Karta Sor yayına alınmadan önce Supabase secret'ları gerekir: `GEMINI_API_KEY`, `GROQ_API_KEY`; webhook için `REVENUECAT_WEBHOOK_SECRET`
+- Premium hangi RevenueCat yetkisiyle açılır: webhook varsayılan olarak `SmartScroll Pro` (ve eski `premium`) yetkisini kabul eder. RevenueCat'te yetkinin adını değiştirirsen iki yeri birlikte güncelle: `app.json` → `extra.revenueCatEntitlementId` ve Supabase secret `REVENUECAT_ENTITLEMENT_IDS` (virgülle ayrılmış adlar, ör. `SmartScroll Pro,premium`). Adlar uyuşmazsa uygulama premium görünür ama sunucu premium kartları vermez ("Premium erişimin hazırlanıyor" geçmez).
 
 ## Related Docs
 

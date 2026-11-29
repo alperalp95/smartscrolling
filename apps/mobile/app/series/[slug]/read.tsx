@@ -25,6 +25,8 @@ const LIST_RENDER_BATCH = 3;
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: VIEWABLE_PERCENT };
 const GRADIENT_START = { x: 0, y: 0 };
 const GRADIENT_END = { x: 1, y: 0 };
+// Premium kartlar eksikse arka planda deneme gecikmeleri (ms); ilk deneme hemen.
+const PENDING_RETRY_DELAYS_MS = [0, 3000, 6000, 12000];
 
 // 'lock': premium değil; 'pending': premium görünüyor ama kartlar henüz gelmedi.
 type LockItem = { lock: 'lock' | 'pending' };
@@ -80,7 +82,9 @@ export default function SeriesReaderScreen() {
   // Listenin en son hizalandığı yükseklik (0: henüz hizalanmadı).
   const alignedHeight = useRef(0);
   const loadedOnce = useRef(false);
-  const sessionRefreshed = useRef(false);
+  const fillScroll = useRef(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const [retriesExhausted, setRetriesExhausted] = useState(false);
   const startIndex = useRef(0);
   // Kartlar eksik gelirken istenen konumun gerisine ilerleme yazılmaz.
   const saveFloor = useRef(0);
@@ -104,23 +108,7 @@ export default function SeriesReaderScreen() {
           return;
         }
         const premiumSeries = !detail.isFree;
-        let fetched = await fetchSeriesCards(detail.id);
-        // Satın alma sonrası belirteç eskiyse RLS 4+. kartı vermez: oturumu bir kez yenile.
-        if (
-          premiumSeries &&
-          hasPremium &&
-          fetched.length < detail.cardCount &&
-          !sessionRefreshed.current
-        ) {
-          sessionRefreshed.current = true;
-          try {
-            await supabase.auth.refreshSession();
-          } catch {
-            // Yenilenemezse eldeki kartlarla devam edilir.
-          }
-          if (cancelled) return;
-          fetched = await fetchSeriesCards(detail.id);
-        }
+        const fetched = await fetchSeriesCards(detail.id);
         if (cancelled) return;
         const locked = premiumSeries && !hasPremium;
         const incomplete = premiumSeries && hasPremium && fetched.length < detail.cardCount;
@@ -133,7 +121,8 @@ export default function SeriesReaderScreen() {
           const total = visible.length + (locked || incomplete ? 1 : 0);
           startIndex.current = Math.max(0, Math.min(position - 1, total - 1));
           const first = visible[startIndex.current];
-          if (first) setPosition(first.position);
+          if (incomplete) setPosition(Math.min(requestedFrom.current, detail.cardCount));
+          else if (first) setPosition(first.position);
           else if (visible.length > 0) setPosition(visible[visible.length - 1].position);
         }
         loadedOnce.current = true;
@@ -170,9 +159,62 @@ export default function SeriesReaderScreen() {
       ? [...cards, PENDING_ITEM]
       : cards;
   const retryAccess = () => {
-    sessionRefreshed.current = false;
-    setReloadTick((n) => n + 1);
+    setRetriesExhausted(false);
+    setRetryTick((n) => n + 1);
   };
+
+  // Kartlar eksikken arka planda: oturumu yenile, kartları yeniden çek; tamamlanınca durur.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryTick döngüyü baştan başlatmak için tetikleyicidir
+  useEffect(() => {
+    if (!pending || !series) return;
+    const detail = series;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setRetriesExhausted(false);
+    const schedule = (attemptIndex: number) => {
+      timer = setTimeout(() => void attempt(attemptIndex), PENDING_RETRY_DELAYS_MS[attemptIndex]);
+    };
+    const attempt = async (attemptIndex: number) => {
+      try {
+        await supabase.auth.refreshSession();
+      } catch {
+        // Yenilenemezse yalnız kartlar yeniden çekilir.
+      }
+      if (cancelled) return;
+      let fetched: SeriesCard[] | null = null;
+      try {
+        fetched = await fetchSeriesCards(detail.id);
+      } catch {
+        // Sonraki denemede yeniden çekilir.
+      }
+      if (cancelled) return;
+      if (fetched && fetched.length >= detail.cardCount) {
+        // saveFloor korunur: kartlar dolduğu an liste bir an eski bekleme sırasındaki karttadır
+        // (istenen konumun gerisi); oraya ilerleme yazılmasın.
+        fillScroll.current = true;
+        setCards(fetched);
+        setPending(false);
+        return;
+      }
+      if (attemptIndex + 1 < PENDING_RETRY_DELAYS_MS.length) schedule(attemptIndex + 1);
+      else setRetriesExhausted(true);
+    };
+    schedule(0);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [pending, series, retryTick]);
+
+  // Kartlar sonradan tamamlanınca liste istenen konuma gider.
+  useEffect(() => {
+    if (!fillScroll.current) return;
+    fillScroll.current = false;
+    const index = Math.max(0, Math.min(requestedFrom.current - 1, cards.length - 1));
+    const target = cards[index];
+    if (target) setPosition(target.position);
+    listRef.current?.scrollToIndex({ index, animated: false });
+  }, [cards]);
   const listHeight = measuredListHeight;
   // Liste yüksekliği ilk ölçümden sonra değişirse (klavye, döndürme) sayfa hizası geçerli karta göre
   // yeniden kurulur. İlk konumu initialScrollIndex + getItemLayout zaten kesin verir.
@@ -192,8 +234,9 @@ export default function SeriesReaderScreen() {
     // Liste, gerçek (ölçülmüş) yükseklik bilinmeden çizilmez: ilk kaydırma ofseti yanlış boya göre kalmasın.
     if (status === 'loading' || (status === 'ready' && listHeight <= 0)) {
       return (
-        <View style={s.center}>
-          <ActivityIndicator color={colors.textSecondary} />
+        <View style={s.center} testID="series-loading">
+          <ActivityIndicator size="large" color={colors.text} />
+          <Text style={s.centerText}>Seri yükleniyor…</Text>
         </View>
       );
     }
@@ -238,7 +281,11 @@ export default function SeriesReaderScreen() {
             <View style={[s.lock, { height: listHeight }]} testID="series-pending">
               <PremiumUpsellCard
                 title="Premium erişimin hazırlanıyor"
-                body="Birkaç saniye sonra yeniden dene."
+                body={
+                  retriesExhausted
+                    ? 'Hâlâ hazır değil. Biraz sonra yeniden dene.'
+                    : 'Ödemen alındı, içerik birkaç saniye içinde açılacak.'
+                }
                 ctaLabel="Yeniden dene"
                 onPress={retryAccess}
               />
