@@ -77,7 +77,7 @@ test('gerçek config dosyası geçerli ve beklenen değerleri içeriyor', () => 
   assert.equal(cfg.roles.verifier.steps.length, 4);
   assert.deepEqual(
     cfg.roles.verifier.steps.map((s) => s.members[0].stopAtPercent),
-    [85, undefined, 85, 85],
+    [85, undefined, 85, undefined],
   );
   assert.deepEqual(cfg.roles.judge.steps, cfg.roles.scorer.steps);
   assert.equal(cfg.roles.embedding.dimensions, 1024);

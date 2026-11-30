@@ -63,7 +63,7 @@
           "params": { "chat_template_kwargs": { "enable_thinking": false } },
           "stopAtPercent": 85
         },
-        { "provider": "gemini", "model": "gemini-3.5-flash-lite", "stopAtPercent": 85 }
+        { "provider": "gemini", "model": "gemini-3.5-flash-lite" }
       ]
     },
     "judge": {
