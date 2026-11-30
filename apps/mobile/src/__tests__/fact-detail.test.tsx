@@ -18,7 +18,10 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'f1' }),
 }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
-jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+jest.mock('@expo/vector-icons', () => ({
+  Ionicons: 'Ionicons',
+  MaterialCommunityIcons: 'MaterialCommunityIcons',
+}));
 jest.mock('@react-native-masked-view/masked-view', () => 'MaskedView');
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: 'SafeAreaView',
@@ -56,6 +59,12 @@ describe('FactDetailScreen', () => {
     expect(await findByText('Test başlığı')).toBeTruthy();
     expect(getByTestId('media-fallback')).toBeTruthy();
     expect(getByTestId('fact-detail-screen')).toBeTruthy();
+  });
+
+  it('hata bildir butonu görünür', async () => {
+    mockFetchFactById.mockResolvedValue(fact);
+    const { findByTestId } = render(<FactDetailScreen />);
+    expect(await findByTestId('fact-detail-report')).toBeTruthy();
   });
 
   it('kaydet butonu toggleSave(id) çağırır', async () => {

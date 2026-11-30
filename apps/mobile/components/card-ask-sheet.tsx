@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
@@ -31,8 +31,28 @@ const REPORT_REASONS: { id: AiContentReportReason; label: string }[] = [
 
 // Başlık dahil panel ekranın yaklaşık %80'i olsun diye içerik alanı oranı.
 const SHEET_CONTENT_RATIO = 0.65;
+// Klavye açıkken içerik klavye yüksekliği kadar kısalır (hazır sorular ekranda kalsın);
+// en az bu kadar yüksek kalır (piksel).
+const SHEET_CONTENT_MIN_HEIGHT = 200;
 const gradientStart = { x: 0, y: 0 };
 const gradientEnd = { x: 1, y: 0 };
+
+// Açık klavyenin yüksekliği (kapalıyken 0). Pencere klavyenin üstüne itildiği için
+// içerik bu kadar kısaltılır.
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (event) => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
 
 type CardAskSheetProps = {
   fact: FactType | null;
@@ -43,6 +63,7 @@ type CardAskSheetProps = {
 
 export function CardAskSheet({ fact, hasPremium, onClose, onPremiumPress }: CardAskSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
   const [draft, setDraft] = useState('');
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
@@ -116,9 +137,13 @@ export function CardAskSheet({ fact, hasPremium, onClose, onPremiumPress }: Card
         />
       }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ height: windowHeight * SHEET_CONTENT_RATIO }}
+      <View
+        style={{
+          height: Math.max(
+            windowHeight * SHEET_CONTENT_RATIO - keyboardHeight,
+            SHEET_CONTENT_MIN_HEIGHT,
+          ),
+        }}
       >
         <View style={s.presetRow}>
           {CARD_ASK_PRESETS.map((preset) => (
@@ -240,7 +265,7 @@ export function CardAskSheet({ fact, hasPremium, onClose, onPremiumPress }: Card
             </View>
           </TouchableOpacity>
         )}
-      </KeyboardAvoidingView>
+      </View>
     </BottomSheet>
   );
 }

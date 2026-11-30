@@ -25,7 +25,8 @@ jest.mock('expo-image', () => {
 });
 jest.mock('@expo/vector-icons', () => {
   const { Text } = require('react-native');
-  return { Ionicons: ({ name }: { name: string }) => <Text testID="icon">{name}</Text> };
+  const Icon = ({ name }: { name: string }) => <Text testID="icon">{name}</Text>;
+  return { Ionicons: Icon, MaterialCommunityIcons: Icon };
 });
 
 function makeFact(overrides: Partial<FactType> = {}): FactType {
@@ -64,6 +65,7 @@ function renderPost(item: FactType, overrides: Partial<FactPostProps> = {}) {
     reviewVerdict: null,
     onOpenReview: jest.fn(),
     onAsk: jest.fn(),
+    onReport: jest.fn(),
     ...overrides,
   };
   return { props, ...render(<FactPost {...props} />) };
@@ -150,6 +152,13 @@ describe('FactPost', () => {
       measure?.props.onTextLayout({ nativeEvent: { lines: [{}] } });
     });
     expect(queryByText('devamı')).toBeNull();
+  });
+
+  it('wires the report button to onReport with the card', () => {
+    const item = makeFact();
+    const { getByTestId, props } = renderPost(item);
+    fireEvent.press(getByTestId('feed-report-button'));
+    expect(props.onReport).toHaveBeenCalledWith(item);
   });
 
   it('wires ask and save buttons', () => {

@@ -26,6 +26,7 @@ import { Button } from '../ui/button';
 import { GradientButton, GradientText } from '../ui/gradient';
 import { IconButton } from '../ui/icon-button';
 import { Media } from '../ui/media';
+import { ReportIconButton } from '../ui/report-icon-button';
 import { FactQuotePanel } from './fact-quote-panel';
 
 export type FactReviewVerdict = 'good' | 'bad' | 'unsure';
@@ -48,6 +49,7 @@ export type FactPostProps = {
   reviewVerdict: FactReviewVerdict | null;
   onOpenReview: (fact: FactType) => void;
   onAsk: (fact: FactType) => void;
+  onReport: (fact: FactType) => void;
 };
 
 const READ_QUALIFICATION_RATIO = 0.35;
@@ -87,6 +89,7 @@ export function FactPost({
   reviewVerdict,
   onOpenReview,
   onAsk,
+  onReport,
 }: FactPostProps) {
   const progress = useRef(new Animated.Value(0)).current;
   const progressValue = useRef(0);
@@ -373,6 +376,7 @@ export function FactPost({
           testID="feed-share-button"
         />
         <View style={s.spacer} />
+        <ReportIconButton onPress={() => onReport(item)} testID="feed-report-button" />
         <IconButton
           name="bookmark-outline"
           active={isSaved}

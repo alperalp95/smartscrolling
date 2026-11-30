@@ -1,13 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, type } from '../../src/theme';
 
@@ -33,7 +25,7 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
-      <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.root} behavior="padding">
         <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
         <View style={[s.panel, { paddingBottom: insets.bottom + space.lg }]} testID={testID}>
           <View style={s.handle} />

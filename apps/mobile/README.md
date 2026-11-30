@@ -64,6 +64,18 @@ Paylaşım kartının bağlantısı ve alt yazısı `apps/mobile/src/config/shar
 
 Gerçek alan adı alındığında `baseUrl` ve `displayDomain` aynı alan adına çevrilmelidir (ör. `https://<yeni-alan-adı>` ve `<yeni-alan-adı>`). Bu değişiklikten sonra eski alan adıyla paylaşılmış bağlantılar çalışmayabilir; yeni bağlantılar yeni alan adını kullanır.
 
+## Kart hata bildirimleri
+
+Kartın Beğen/Kaydet satırındaki kırmızı ters üçgenle gelen bildirimler Supabase → Table Editor → `fact_reports` tablosunda toplanır. `status` sütunu:
+
+- `new`: yeni, henüz bakılmadı
+- `resolved`: çözüldü
+- `invalid`: geçersiz bildirim
+
+Kartı düzelttiğinizde ilgili satırın `status` değerini elle değiştirin.
+
+Bildirim ekranındaki metinleri ve sebepleri değiştirmek için `apps/mobile/src/lib/factReports.ts` dosyasındaki `FACT_REPORT_TEXT` ve `FACT_REPORT_REASONS` alanlarını düzenleyin. Sebebin **kimliği** (`id`) değişirse veritabanındaki kısıt da değişmelidir; bu yüzden sadece etiketi (görünen yazıyı) değiştirin.
+
 ## Maestro (uçtan uca testler)
 
 - Kurulum: Maestro `C:\Users\<kullanıcı>\.maestro` altında durur; `JAVA_HOME` Android Studio'nun `jbr` klasörünü göstermelidir.
