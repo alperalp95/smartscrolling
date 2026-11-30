@@ -54,6 +54,8 @@ test('doğrulayıcı zinciri: Mistral düşerse Gemma (chat_template_kwargs.enab
       return json(404, { errors: [{ message: 'No such model' }] });
     if (isCloudflare(call) && call.body.model === GEMMA)
       return json(500, { errors: [{ message: 'internal' }] });
+    if (call.body?.model === 'qwen/qwen3.8-27b')
+      return json(404, { error: { message: 'model_not_found' } });
     return chatOk(OK);
   });
   const res = await llm.chat('verifier', { messages: MESSAGES, json: true });
@@ -70,7 +72,9 @@ test('doğrulayıcı zinciri: Mistral düşer, Gemma yanıt verir → Gemini ça
   const { llm, fetch } = setup((call) =>
     call.body?.model === MISTRAL
       ? json(404, { errors: [{ message: 'No such model' }] })
-      : chatOk(OK),
+      : call.body?.model === 'qwen/qwen3.8-27b'
+        ? json(404, { error: { message: 'model_not_found' } })
+        : chatOk(OK),
   );
   const res = await llm.chat('verifier', { messages: MESSAGES, json: true });
   assert.equal(res.model, GEMMA);

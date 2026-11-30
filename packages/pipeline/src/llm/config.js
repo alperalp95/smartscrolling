@@ -93,7 +93,19 @@ function normalizeMember(member, providers, at) {
       },
     );
   }
+  if (
+    member.stopAtPercent !== undefined &&
+    (!Number.isInteger(member.stopAtPercent) ||
+      member.stopAtPercent < 1 ||
+      member.stopAtPercent > 100)
+  ) {
+    throw new LlmConfigError(
+      `'stopAtPercent' 1-100 arası tam sayı olmalı (şu an: ${JSON.stringify(member.stopAtPercent)})`,
+      { path: `${at}.stopAtPercent` },
+    );
+  }
   const out = { provider: member.provider, model: member.model, params: member.params ?? {} };
+  if (member.stopAtPercent !== undefined) out.stopAtPercent = member.stopAtPercent;
   if (member.userSuffix) out.userSuffix = member.userSuffix;
   if (member.maxTokens !== undefined) out.maxTokens = member.maxTokens;
   return out;

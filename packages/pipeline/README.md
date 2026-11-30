@@ -164,6 +164,8 @@ Her sağlayıcı için:
 | `dailyLimits` | Günlük üst sınırlar (aşağıda). |
 | `stopAtPercent` | Sınırın yüzde kaçında durulacağı. `90`: sınırın %90'ına gelince o sağlayıcı (ya da model) o gün için bırakılır. Kalan %10 hata payıdır. |
 
+`stopAtPercent` bir rolün zincir satırında da yazılabilir; o satır için sağlayıcıdaki değerin yerine geçer. Örnek: Cloudflare genelde `90`'da durur, ama doğrulayıcının Cloudflare satırına `"stopAtPercent": 85` yazılırsa doğrulayıcı günlük Neuron'un %85'inde durur ve kalan pay tekrar kontrolüne (embedding) bırakılır. Yazılmazsa sağlayıcının değeri kullanılır.
+
 `dailyLimits` iki türlü yazılır:
 
 - `perModel`: sınır her model için ayrı sayılır. Groq böyle çalışır: `{ "requests": 1000, "tokens": 200000 }` = her model için günde 1.000 istek ve 200.000 token.
