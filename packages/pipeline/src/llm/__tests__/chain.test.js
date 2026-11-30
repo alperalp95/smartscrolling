@@ -231,7 +231,7 @@ test('bütçe %90 -> sağlayıcı atlanır (model başına istek sınırı)', as
   assert.equal(ev.threshold, 900);
 });
 
-test('bütçe %90 -> Cloudflare Neuron (sağlayıcı geneli) dolunca doğrulayıcı Gemini’ye geçer', async () => {
+test('Cloudflare Neuron dolunca doğrulayıcı Groq qwen yedeğine geçer', async () => {
   const usageStore = createMemoryUsageStore({
     '2026-11-20': {
       date: '2026-11-20',
@@ -240,19 +240,36 @@ test('bütçe %90 -> Cloudflare Neuron (sağlayıcı geneli) dolunca doğrulayı
       },
     },
   });
-  const { llm, fetch } = setup(() => chatOk('gemini cevabı'), { usageStore });
+  const { llm, fetch } = setup(() => chatOk('qwen cevabı'), { usageStore });
 
   const res = await llm.chat('verifier', { messages: MESSAGES });
 
-  assert.equal(res.provider, 'gemini');
-  assert.equal(res.model, 'gemini-3.5-flash-lite');
+  assert.equal(res.provider, 'groq');
+  assert.equal(res.model, 'qwen/qwen3.8-27b');
   assert.equal(fetch.calls.length, 1);
-  assert.equal(
-    fetch.calls[0].url,
-    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-  );
-  assert.ok(isGemini(fetch.calls[0]));
+  assert.ok(isGroq(fetch.calls[0]));
   assert.equal(res.usage.neurons, undefined);
+});
+
+test('doğrulayıcı üye stopAtPercent 85: Neuron %87 iken Cloudflare atlanır, Groq çağrılır', async () => {
+  const usageStore = createMemoryUsageStore({
+    '2026-11-20': {
+      date: '2026-11-20',
+      providers: {
+        cloudflare: { requests: 50, tokens: 0, neurons: 8700, exhausted: false, models: {} },
+      },
+    },
+  });
+  const { llm, fetch } = setup(() => chatOk('qwen cevabı'), { usageStore });
+
+  const res = await llm.chat('verifier', { messages: MESSAGES });
+
+  assert.equal(res.provider, 'groq');
+  assert.equal(res.model, 'qwen/qwen3.8-27b');
+  assert.ok(fetch.calls.every(isGroq));
+  const ev = llm.events.find((e) => e.type === 'budget_skip');
+  assert.equal(ev.provider, 'cloudflare');
+  assert.equal(ev.threshold, 8500);
 });
 
 test('bütçe sayacı kullanım biriktikçe sağlayıcıyı kapatır', async () => {

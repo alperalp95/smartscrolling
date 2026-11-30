@@ -69,9 +69,15 @@ test('gerçek config dosyası geçerli ve beklenen değerleri içeriyor', () => 
     cfg.roles.verifier.steps.map((s) => s.members[0].model),
     [
       '@cf/mistralai/mistral-small-3.1-24b-instruct',
+      'qwen/qwen3.8-27b',
       '@cf/google/gemma-4-26b-a4b-it',
       'gemini-3.5-flash-lite',
     ],
+  );
+  assert.equal(cfg.roles.verifier.steps.length, 4);
+  assert.deepEqual(
+    cfg.roles.verifier.steps.map((s) => s.members[0].stopAtPercent),
+    [85, undefined, 85, undefined],
   );
   assert.deepEqual(cfg.roles.judge.steps, cfg.roles.scorer.steps);
   assert.equal(cfg.roles.embedding.dimensions, 1024);
@@ -204,4 +210,19 @@ test('roles.<rol>.maxTokens pozitif tam sayı olmalı; userSuffix metin olmalı'
   const raw2 = JSON.parse(readFileSync(DEFAULT_CONFIG_PATH, 'utf8'));
   raw2.roles.scorer.chain[1].userSuffix = 42;
   assert.throws(() => validateConfig(raw2), /userSuffix/);
+});
+
+test('zincir üyesinde stopAtPercent: 1-100 tam sayı kabul edilir, aksi LlmConfigError', () => {
+  const ok = JSON.parse(readFileSync(DEFAULT_CONFIG_PATH, 'utf8'));
+  ok.roles.scorer.chain[0].stopAtPercent = 85;
+  assert.equal(validateConfig(ok).roles.scorer.steps[0].members[0].stopAtPercent, 85);
+  for (const bad of [0, 101, '85', 85.5]) {
+    const raw = JSON.parse(readFileSync(DEFAULT_CONFIG_PATH, 'utf8'));
+    raw.roles.scorer.chain[0].stopAtPercent = bad;
+    assert.throws(
+      () => validateConfig(raw),
+      (err) => err instanceof LlmConfigError && /stopAtPercent/.test(err.path ?? err.message),
+      `geçersiz: ${JSON.stringify(bad)}`,
+    );
+  }
 });

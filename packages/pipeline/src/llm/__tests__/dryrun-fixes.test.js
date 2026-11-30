@@ -136,10 +136,11 @@ test('hata nedeni log/olay/hata mesajına anahtar değeri olmadan yazılır', as
   assert.match(everything, /\*\*\*/);
 });
 
-test('finish_reason=length → kesik yanıt hata sayılır, tamir denenmez, yedeğe geçilir (doğrulayıcı Mistral → Gemma → Gemini)', async () => {
+test('finish_reason=length → kesik yanıt hata sayılır, tamir denenmez, yedeğe geçilir (doğrulayıcı Mistral → Qwen → Gemma → Gemini)', async () => {
   const { llm, fetch } = setup((call) => {
     if (isCloudflare(call))
       return chatWith('{"claims":[{"claim":"uzun uzun', 'length', { completion: 1500 });
+    if (isGroq(call)) return chatWith('{"claims":[{"claim":"uzun uzun', 'length');
     return chatWith('{"claims":[{"claim":"a","verdict":"supported"}]}', 'stop');
   });
   const res = await llm.chat('verifier', { messages: MESSAGES, json: true });
@@ -153,7 +154,11 @@ test('finish_reason=length → kesik yanıt hata sayılır, tamir denenmez, yede
   const truncated = llm.events.filter((e) => e.type === 'truncated');
   assert.deepEqual(
     truncated.map((e) => e.model),
-    ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/google/gemma-4-26b-a4b-it'],
+    [
+      '@cf/mistralai/mistral-small-3.1-24b-instruct',
+      'qwen/qwen3.8-27b',
+      '@cf/google/gemma-4-26b-a4b-it',
+    ],
   );
   assert.equal(truncated[0].maxTokens, 800, 'config roles.verifier.maxTokens');
   const failed = llm.events.find((e) => e.type === 'provider_failed');
