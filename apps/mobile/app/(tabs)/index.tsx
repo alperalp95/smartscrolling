@@ -638,7 +638,7 @@ export default function FeedScreen() {
               return (
                 <FactPost
                   item={item}
-                  isActive={activeFactId === item.id && !askTargetFact}
+                  isActive={activeFactId === item.id && !askTargetFact && !reportFact}
                   height={listHeight}
                   onFinish={() => handleFinish(index, feedItems.length)}
                   onReadQualified={handleReadQualified}
