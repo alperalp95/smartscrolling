@@ -62,7 +62,7 @@ test('JSON tamir denemesi: geçersiz yanıt -> tek tamir çağrısı -> geçerli
 
 test('tamir de başarısızsa zincirde sonraki sağlayıcıya geçilir (tek tamir denemesi)', async () => {
   const { llm, fetch } = setup((call) =>
-    isCloudflare(call) ? chatOk('hâlâ JSON değil') : chatOk('{"ok":true}'),
+    isCloudflare(call) || isGroq(call) ? chatOk('hâlâ JSON değil') : chatOk('{"ok":true}'),
   );
 
   const res = await llm.chat('verifier', { messages: MESSAGES, json: true });

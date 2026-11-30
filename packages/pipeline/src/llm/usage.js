@@ -198,10 +198,10 @@ export function createUsageTracker({ providers, store, now = () => Date.now() })
     estimateNeurons,
 
     /** @returns {Promise<{ allowed: boolean, reason?: string, detail?: object }>} */
-    async check(provider, model) {
+    async check(provider, model, { stopAtPercent } = {}) {
       const d = await current();
       const cfg = providers[provider];
-      const pct = cfg?.stopAtPercent ?? 90;
+      const pct = stopAtPercent ?? cfg?.stopAtPercent ?? 90;
       const p = providerBucket(d, provider);
       const m = modelBucket(d, provider, model);
       if (p.exhausted)

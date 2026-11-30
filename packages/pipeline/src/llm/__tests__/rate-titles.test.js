@@ -197,7 +197,9 @@ test('410 deprecated → model_unavailable + zincirde sıradaki yedek; aynı run
   const { llm, fetch } = clockSetup((call) =>
     isCloudflare(call) && call.body.model === '@cf/mistralai/mistral-small-3.1-24b-instruct'
       ? json(410, { errors: [{ message: DEPRECATED_410 }] })
-      : chatOk('{"claims":[{"claim":"a","verdict":"supported"}]}'),
+      : call.body.model === 'qwen/qwen3.8-27b'
+        ? json(404, { error: { message: 'model_not_found' } })
+        : chatOk('{"claims":[{"claim":"a","verdict":"supported"}]}'),
   );
   const r1 = await llm.chat('verifier', { messages: MESSAGES, json: true });
   assert.equal(r1.model, '@cf/google/gemma-4-26b-a4b-it');
@@ -208,7 +210,9 @@ test('410 deprecated → model_unavailable + zincirde sıradaki yedek; aynı run
       .length,
     1,
   );
-  const ev = llm.events.filter((e) => e.type === 'model_unavailable');
+  const ev = llm.events.filter(
+    (e) => e.type === 'model_unavailable' && e.provider === 'cloudflare',
+  );
   assert.equal(ev.length, 1);
   assert.equal(ev[0].status, 410);
   assert.match(ev[0].error, /deprecated/);

@@ -232,7 +232,9 @@ export function createLlm(config, deps = {}) {
         });
         continue;
       }
-      const budget = await usage.check(provider, model);
+      const budget = await usage.check(provider, model, {
+        stopAtPercent: member.stopAtPercent,
+      });
       if (!budget.allowed) {
         emit({
           type: 'budget_skip',

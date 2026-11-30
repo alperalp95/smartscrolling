@@ -239,3 +239,20 @@ test('check: önbellek düşülmüş toplam eşik altındaysa allowed', async ()
   await tracker.record('gemini', 'm', { inputTokens: 1000, outputTokens: 200, cachedTokens: 600 });
   assert.equal((await tracker.check('gemini', 'm')).allowed, false);
 });
+
+test('check: üye stopAtPercent sağlayıcı değerinin yerine geçer', async () => {
+  const providers = {
+    cloudflare: { stopAtPercent: 90, dailyLimits: { provider: { neurons: 10000 } } },
+  };
+  const tracker = createUsageTracker({
+    providers,
+    store: createMemoryUsageStore(),
+    now: () => NOW,
+  });
+  await tracker.record('cloudflare', 'm', { neurons: 8700 });
+  assert.equal((await tracker.check('cloudflare', 'm')).allowed, true);
+  const r = await tracker.check('cloudflare', 'm', { stopAtPercent: 85 });
+  assert.equal(r.allowed, false);
+  assert.equal(r.reason, 'budget');
+  assert.equal(r.detail.scope, 'provider');
+});
