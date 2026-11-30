@@ -20,6 +20,7 @@ import {
 import type { LayoutChangeEvent, ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardAskSheet } from '../../components/card-ask-sheet';
+import { FactReportSheet } from '../../components/fact-report-sheet';
 import { FactPost, type FactReviewVerdict } from '../../components/feed/fact-post';
 import { FEED_TOP_BAR_HEIGHT, FeedTopBar } from '../../components/feed/feed-top-bar';
 import { SeriesTeaserCard, loadSeriesTeaserSlots } from '../../components/feed/series-teaser-card';
@@ -509,6 +510,7 @@ export default function FeedScreen() {
   };
 
   const [askTargetFact, setAskTargetFact] = useState<FactType | null>(null);
+  const [reportFact, setReportFact] = useState<FactType | null>(null);
 
   const handleOpenAsk = (fact: FactType) => {
     if (!user) {
@@ -652,6 +654,7 @@ export default function FeedScreen() {
                   reviewVerdict={reviewsByFactId[item.id]?.verdict ?? null}
                   onOpenReview={openReviewForFact}
                   onAsk={handleOpenAsk}
+                  onReport={setReportFact}
                 />
               );
             }}
@@ -714,6 +717,8 @@ export default function FeedScreen() {
           </View>
         ) : null}
       </View>
+
+      <FactReportSheet fact={reportFact} onClose={() => setReportFact(null)} />
 
       <CardAskSheet
         fact={askTargetFact}

@@ -10,9 +10,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { FactReportSheet } from '../../components/fact-report-sheet';
 import { GradientText } from '../../components/ui/gradient';
 import { IconButton } from '../../components/ui/icon-button';
 import { Media } from '../../components/ui/media';
+import { ReportIconButton } from '../../components/ui/report-icon-button';
 import { Screen } from '../../components/ui/screen';
 import { TopBar } from '../../components/ui/top-bar';
 import { failedRemoteImageUrls, resolveFactMedia } from '../../src/lib/factMedia';
@@ -32,6 +34,7 @@ export default function FactDetailScreen() {
   const toggleSave = useFeedStore((state) => state.toggleSave);
   const [fact, setFact] = useState<FactType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const [, setMediaErrorTick] = useState(0);
   const { shareFact, isSharing, shareHost } = useShareFact();
 
@@ -108,6 +111,7 @@ export default function FactDetailScreen() {
             testID="fact-detail-share"
           />
           <View style={s.spacer} />
+          <ReportIconButton onPress={() => setIsReportOpen(true)} testID="fact-detail-report" />
           <IconButton
             name="bookmark-outline"
             active={isSaved}
@@ -155,6 +159,7 @@ export default function FactDetailScreen() {
         />
         {renderBody()}
         {shareHost}
+        <FactReportSheet fact={isReportOpen ? fact : null} onClose={() => setIsReportOpen(false)} />
       </View>
     </Screen>
   );
