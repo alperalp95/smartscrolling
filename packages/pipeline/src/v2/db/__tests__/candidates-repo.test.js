@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeCandidate } from '../../sources/types.js';
-import { CANDIDATES_TABLE, insertCandidates } from '../candidates-repo.js';
+import { CANDIDATES_TABLE, CHUNK_SIZE, insertCandidates } from '../candidates-repo.js';
 
 /**
  * Supabase query builder taklidi. `existingHashes` tabloda olan hook_hash'ler, `existingKeys`
@@ -88,6 +88,18 @@ test('insertCandidates: upsert onConflict source_key + ignoreDuplicates, {insert
     'source_meta',
     'source_url',
   ]);
+});
+
+test('insertCandidates: 275 aday → hook_hash sorgusu en çok 100 değerle, 3 parça; hepsi eklenir', async () => {
+  const client = fakeClient();
+  const many = Array.from({ length: 275 }, (_, i) => cand(`k${i}`, `unique hook number ${i} here`));
+  const result = await insertCandidates(client, many);
+  assert.equal(CHUNK_SIZE, 100);
+  assert.deepEqual(result, { inserted: 275, skipped: 0 });
+  assert.deepEqual(
+    client.calls.select.map((c) => c.values.length),
+    [100, 100, 75],
+  );
 });
 
 test('insertCandidates: tabloda ve parti içinde aynı hook_hash sessizce atlanır', async () => {

@@ -1,7 +1,9 @@
 // fact_candidates yazma katmanı (content pipeline v2). Supabase client dışarıdan enjekte edilir.
 
 export const CANDIDATES_TABLE = 'fact_candidates';
-const CHUNK_SIZE = 500;
+// hook_hash kontrolü GET isteğinin adresine yazılır (64 karakter × adet). 500'lük grup ~33 KB
+// adres üretip "fetch failed" ile düşüyordu; 100'lük grup ~7 KB'ta kalır.
+export const CHUNK_SIZE = 100;
 const UNIQUE_VIOLATION = '23505';
 
 const COLUMNS = [
