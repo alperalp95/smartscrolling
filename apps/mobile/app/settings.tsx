@@ -12,6 +12,7 @@ import { Screen } from '../components/ui/screen';
 import { TopBar } from '../components/ui/top-bar';
 import { deleteCurrentAccount } from '../src/lib/accountDeletion';
 import { showDialog } from '../src/lib/dialog';
+import type { InterestKey } from '../src/lib/interests';
 import {
   cancelSmartScrollingScheduledNotifications,
   getLocalNotificationPermissionStatus,
@@ -40,6 +41,7 @@ import { useOnboardingStore } from '../src/store/onboardingStore';
 import { colors, radius, space, type } from '../src/theme';
 
 // Not: bu değerler veritabanında saklanan kimliklerdir, yazımları değiştirilmemeli.
+// Geçici: IO-05'te katalogla (INTEREST_CATEGORIES) değişir.
 const INTEREST_OPTIONS = ['Bilim', 'Tarih', 'Felsefe', 'Teknoloji', 'Saglik', 'Psikoloji'];
 const DAILY_GOAL_OPTIONS: Exclude<DailyGoalPreference, null>[] = [
   { type: 'facts', value: 3 },
@@ -79,7 +81,7 @@ export default function SettingsScreen() {
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
 
-  const interestsBackup = useRef<string[]>([]);
+  const interestsBackup = useRef<InterestKey[]>([]);
   const dailyGoalBackup = useRef<DailyGoalPreference>(null);
   const notificationPermissionWasRevokedRef = useRef(false);
 
@@ -615,8 +617,8 @@ export default function SettingsScreen() {
             <Chip
               key={interest}
               label={interest}
-              selected={selectedInterests.includes(interest)}
-              onPress={() => toggleInterest(interest)}
+              selected={selectedInterests.includes(interest as InterestKey)}
+              onPress={() => toggleInterest(interest as InterestKey)}
             />
           ))}
         </View>

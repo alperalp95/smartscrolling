@@ -213,7 +213,7 @@ describe('feedStore endless shuffled feed', () => {
 
   it('passes the onboarding interests to buildFeedOrder', async () => {
     mockIndex = makeIndex(40).map((it, i) => ({ ...it, category: i % 2 ? 'Bilim' : 'Tarih' }));
-    useOnboardingStore.setState({ selectedInterests: ['Bilim'] });
+    useOnboardingStore.setState({ selectedInterests: ['bilim'] });
     await useFeedStore.getState().fetchFacts({ reset: true });
     const expected = buildFeedOrder(mockIndex, {
       seenIds: new Set(),

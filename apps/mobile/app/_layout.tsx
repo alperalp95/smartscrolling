@@ -28,7 +28,7 @@ import { refreshCurrentExpoPushTokenIfPermissionGranted } from '../src/lib/pushT
 import { mergeGuestProgress } from '../src/lib/series';
 import { supabase } from '../src/lib/supabase';
 import { fetchActivitySummary } from '../src/lib/userActivity';
-import { fetchUserPreferences } from '../src/lib/userPreferences';
+import { fetchUserPreferences, updateUserInterests } from '../src/lib/userPreferences';
 import { useAuthStore } from '../src/store/authStore';
 import { useFeedStore } from '../src/store/feedStore';
 import { useOnboardingStore } from '../src/store/onboardingStore';
@@ -70,6 +70,9 @@ export default function RootLayout() {
   const hydrateNotificationPreference = useOnboardingStore(
     (state) => state.hydrateNotificationPreference,
   );
+  const markAccountInterestsResolved = useOnboardingStore(
+    (state) => state.markAccountInterestsResolved,
+  );
   const resetOnboarding = useOnboardingStore((state) => state.resetOnboarding);
 
   useEffect(() => {
@@ -98,7 +101,18 @@ export default function RootLayout() {
         try {
           const prefs = await fetchUserPreferences(userId);
           hydrateDailyGoal(prefs.dailyGoal);
-          hydrateInterestPicker(prefs.interests);
+          const localInterests = useOnboardingStore.getState().selectedInterests;
+          if (prefs.interests.length > 0) {
+            hydrateInterestPicker(prefs.interests);
+            if (prefs.interests.join(',') !== localInterests.join(',')) {
+              void useFeedStore.getState().applyInterestsChange();
+            }
+          } else if (localInterests.length > 0) {
+            void updateUserInterests(userId, localInterests).catch((error) => {
+              console.warn('[ProfilePrefs] interests upload failed:', error);
+            });
+          }
+          markAccountInterestsResolved();
           hydrateNotificationPreference(prefs.notificationsEnabled, prefs.notificationTime);
 
           if (prefs.notificationsEnabled) {
@@ -115,11 +129,13 @@ export default function RootLayout() {
           }
         } catch (error) {
           console.warn('[ProfilePrefs] hydrate failed:', error);
+          markAccountInterestsResolved();
         }
 
         await syncSavedFacts();
       } else {
         resetOnboarding();
+        markAccountInterestsResolved();
         clearSavedFacts();
         await cancelSmartScrollingScheduledNotifications();
       }
@@ -173,6 +189,7 @@ export default function RootLayout() {
     hydrateDailyGoal,
     hydrateInterestPicker,
     hydrateNotificationPreference,
+    markAccountInterestsResolved,
     resetOnboarding,
     setHasPremium,
     setSession,
