@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { deriveFactVisualKey } from '../lib/factVisuals';
 import { type FeedIndexItem, buildFeedOrder } from '../lib/feedOrder';
+import { normalizeStoredInterests } from '../lib/interests';
 import { loadSeenFactIds, resetSeenFactIds } from '../lib/seenFacts';
 import { supabase } from '../lib/supabase';
 import type { FactRow, FactType } from '../types';
+import { useOnboardingStore } from './onboardingStore';
 
 interface FeedState {
   facts: FactType[];
@@ -25,6 +27,8 @@ interface FeedState {
   loadMoreFacts: () => Promise<void>;
   refreshFacts: () => Promise<void>;
   bumpFeedRotation: () => void;
+  /** İlgi alanları değişince sırayı yeni tohumla baştan kurar. */
+  applyInterestsChange: () => Promise<void>;
   syncSavedFacts: () => Promise<void>;
   clearSavedFacts: () => void;
   toggleLike: (id: string) => void;
@@ -103,7 +107,12 @@ async function computeFeedOrder(
     seenIds = new Set();
   }
 
-  const order = buildFeedOrder(index, { seenIds, seed, now: new Date() });
+  const order = buildFeedOrder(index, {
+    seenIds,
+    seed,
+    now: new Date(),
+    interests: normalizeStoredInterests(useOnboardingStore.getState().selectedInterests),
+  });
   if (excludeIds.size === 0) {
     return order;
   }
@@ -275,6 +284,11 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
 
   bumpFeedRotation: () => {
     set({ feedRotationSeed: Math.floor(Math.random() * 1_000_000) });
+  },
+
+  applyInterestsChange: async () => {
+    get().bumpFeedRotation();
+    await get().fetchFacts({ reset: true });
   },
 
   syncSavedFacts: async () => {
