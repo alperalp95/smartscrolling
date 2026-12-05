@@ -1,4 +1,5 @@
 import { type FeedIndexItem, buildFeedOrder, createSeededRandom } from '../feedOrder';
+import type { InterestKey } from '../interests';
 
 const NOW = new Date('2026-11-26T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -250,6 +251,8 @@ describe('buildFeedOrder with interests', () => {
     }
   });
 
+  let realItems: FeedIndexItem[] = [];
+
   it('gerçek dağılımda seçilen alan ilk 10 kartta öne çıkar', () => {
     const DIST: [string, number, number][] = [
       ['🔬 BİLİM', 357, 45],
@@ -269,6 +272,7 @@ describe('buildFeedOrder with interests', () => {
       }
     }
     const cats = catOf(items);
+    realItems = items;
     const average = (key: 'tarih' | 'spor' | 'felsefe', label: string): number => {
       let sum = 0;
       for (let seed = 1; seed <= 100; seed++) {
@@ -314,5 +318,23 @@ describe('buildFeedOrder with interests', () => {
     expect(order.some((id) => id.startsWith('p'))).toBe(true);
     const unrecognized = order.slice(0, 10).filter((id) => !/^[bt]/.test(id)).length;
     expect(unrecognized).toBeLessThanOrEqual(3);
+  });
+
+  it('performans: gerçek dağılımla bir sıra ortalama 25 ms altında kurulur', () => {
+    expect(realItems.length).toBeGreaterThan(1000);
+    const sets: InterestKey[][] = [['tarih'], ['spor'], ['felsefe'], ['teknoloji', 'spor']];
+    const times: string[] = [];
+    let worst = 0;
+    for (const interests of sets) {
+      const start = Date.now();
+      for (let seed = 1; seed <= 20; seed++) {
+        buildFeedOrder(realItems, { seenIds, seed, now: NOW, interests });
+      }
+      const avg = (Date.now() - start) / 20;
+      times.push(`${interests.join('+')}=${avg}ms`);
+      worst = Math.max(worst, avg);
+    }
+    console.info(`sıra başına süre: ${times.join(' ')}`);
+    expect(worst).toBeLessThan(25);
   });
 });

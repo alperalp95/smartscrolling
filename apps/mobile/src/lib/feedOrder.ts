@@ -77,7 +77,7 @@ type MaxRun = (item: FeedIndexItem) => number;
  */
 function weightedMerge(
   list: readonly FeedIndexItem[],
-  interests: readonly InterestKey[],
+  isPref: (item: FeedIndexItem) => boolean,
   share: number,
   random: () => number,
   maxRun: MaxRun,
@@ -87,7 +87,7 @@ function weightedMerge(
   const pref: FeedIndexItem[] = [];
   const other: FeedIndexItem[] = [];
   for (const item of list) {
-    (isPreferred(item, interests) ? pref : other).push(item);
+    (isPref(item) ? pref : other).push(item);
   }
   const out: FeedIndexItem[] = [];
   let p = 0;
@@ -197,11 +197,18 @@ function repairTail(
   };
   for (let i = 0; i < out.length; i++) {
     if (!clash(i)) continue;
-    // İlgi alanı varsa en yakın aday önce denenir; baştaki kartlar (ekranda ilk görünenler) yerinde kalır.
-    const order = out.map((_, k) => k);
-    if (nearestFirst) order.sort((a, b) => Math.abs(a - i) - Math.abs(b - i) || b - a);
-    for (const k of order) {
-      if (k === i || out[k].category === out[i].category) continue;
+    // İlgi alanı varsa en yakın aday önce denenir (i-1, i+1, i-2, ...); baştaki kartlar yerinde kalır.
+    for (let step = 0; step < 2 * out.length; step++) {
+      let k: number;
+      if (nearestFirst) {
+        const d = (step >> 1) + 1;
+        k = step % 2 === 0 ? i - d : i + d;
+        if (k < 0 || k >= out.length) continue;
+      } else {
+        k = step;
+        if (k >= out.length) break;
+      }
+      if (out[k].category === out[i].category) continue;
       [out[i], out[k]] = [out[k], out[i]];
       if (!clash(i) && !clash(k)) break;
       [out[i], out[k]] = [out[k], out[i]];
@@ -259,20 +266,28 @@ export function buildFeedOrder(items: FeedIndexItem[], opts: FeedOrderOptions): 
   const interests = opts.interests ?? [];
   const share = opts.interestShare ?? INTEREST_FEED_SHARE;
   const hasInterests = interests.length > 0;
+  // Kategori metni normalize etmek pahalı; sonuç kategori başına bir kez hesaplanır.
+  const prefByCategory = new Map<string | null, boolean>();
+  const isPref = (item: FeedIndexItem): boolean => {
+    let v = prefByCategory.get(item.category);
+    if (v === undefined) {
+      v = isPreferred(item, interests);
+      prefByCategory.set(item.category, v);
+    }
+    return v;
+  };
   // Seçilen alana ait kategori en çok INTEREST_MAX_RUN art arda; diğerleri art arda gelmez.
-  const maxRun: MaxRun = hasInterests
-    ? (i) => (isPreferred(i, interests) ? INTEREST_MAX_RUN : 1)
-    : () => 1;
+  const maxRun: MaxRun = hasInterests ? (i) => (isPref(i) ? INTEREST_MAX_RUN : 1) : () => 1;
   // Kartlar toplu yayınlandığından aynı saati taşır; "en yeni" herkese aynı kartları verirdi.
   // Bu yüzden öne alınan taze kartlar tazeler arasından rastgele seçilir; ilgi alanı varsa seçilenler önce.
   const lead = hasInterests
     ? pickInterestLead(
         shuffle(
-          fresh.filter((i) => isPreferred(i, interests)),
+          fresh.filter((i) => isPref(i)),
           random,
         ),
         shuffle(
-          fresh.filter((i) => !isPreferred(i, interests)),
+          fresh.filter((i) => !isPref(i)),
           random,
         ),
         freshLead,
@@ -282,20 +297,19 @@ export function buildFeedOrder(items: FeedIndexItem[], opts: FeedOrderOptions): 
   const leadIds = new Set(lead.map((i) => i.id));
   // Tercih ağırlığı, kategori dağıtımından önce uygulanır.
   const sameClass = hasInterests
-    ? (a: FeedIndexItem, b: FeedIndexItem) =>
-        isPreferred(a, interests) === isPreferred(b, interests)
+    ? (a: FeedIndexItem, b: FeedIndexItem) => isPref(a) === isPref(b)
     : undefined;
   const leadEnd = endState(lead, undefined);
   const leadDone = {
     total: lead.length,
-    pref: lead.filter((i) => isPreferred(i, interests)).length,
+    pref: lead.filter((i) => isPref(i)).length,
   };
   const weigh = (
     list: FeedIndexItem[],
     start: RunState,
     done: { total: number; pref: number },
   ): FeedIndexItem[] =>
-    hasInterests ? weightedMerge(list, interests, share, random, maxRun, start, done) : list;
+    hasInterests ? weightedMerge(list, isPref, share, random, maxRun, start, done) : list;
   const rest = weigh(
     shuffle(
       unseen.filter((i) => !leadIds.has(i.id)),
