@@ -153,5 +153,5 @@ const s = StyleSheet.create({
   grid: { marginTop: space.xxl, gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
   footer: { paddingHorizontal: space.screen, paddingBottom: space.lg, gap: space.md },
-  count: { ...type.body, color: colors.textSecondary, textAlign: 'center' },
+  count: { ...type.caption, color: colors.textSecondary, textAlign: 'center' },
 });
