@@ -1,0 +1,20 @@
+appId: com.smartscrolling.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: interests-screen
+    timeout: 15000
+- assertVisible:
+    id: interests-screen
+- tapOn:
+    id: interest-tile-bilim
+- tapOn:
+    id: interests-start
+- extendedWaitUntil:
+    visible:
+      id: feed-screen
+    timeout: 15000
+- assertVisible:
+    id: feed-screen

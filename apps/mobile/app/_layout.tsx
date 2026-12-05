@@ -212,6 +212,10 @@ export default function RootLayout() {
         <Stack.Screen name="saved" options={{ presentation: 'card' }} />
         <Stack.Screen name="saved-facts" options={{ presentation: 'card' }} />
         <Stack.Screen name="settings" options={{ presentation: 'card' }} />
+        <Stack.Screen
+          name="interests"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
       </Stack>
       <AuthPromptModal />
       <AppDialog />

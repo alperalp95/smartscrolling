@@ -1,11 +1,22 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { TabBar } from '../../components/ui/tab-bar';
 import { useFeedStore } from '../../src/store/feedStore';
+import { useOnboardingStore } from '../../src/store/onboardingStore';
 
 export default function TabLayout() {
   const refreshFacts = useFeedStore((state) => state.refreshFacts);
   const bumpFeedRotation = useFeedStore((state) => state.bumpFeedRotation);
+  const shouldShowInterestPicker = useOnboardingStore(
+    (state) =>
+      state.hasHydratedInterests &&
+      state.hasResolvedAccountInterests &&
+      !state.hasSeenInterestPicker,
+  );
+
+  if (shouldShowInterestPicker) {
+    return <Redirect href="/interests" />;
+  }
 
   return (
     <Tabs

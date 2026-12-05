@@ -26,3 +26,6 @@ env:
       visible: "Reload"
     commands:
       - pressKey: back
+- tapOn:
+    id: interests-skip
+    optional: true
