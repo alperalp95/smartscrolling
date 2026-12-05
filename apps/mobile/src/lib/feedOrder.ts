@@ -21,8 +21,17 @@ export type FeedOrderOptions = {
   interestShare?: number;
 };
 
+// Ayarlar (kod bilmeyen biri değiştirebilir):
+// - INTEREST_FEED_SHARE: seçilen ilgi alanlarından gelen kartların hedef oranı (0.7 = yüzde 70).
+// - INTEREST_MAX_RUN: seçilen alana ait bir kategori en çok kaç kez art arda gelebilir (2).
+//   Seçilmeyen kategoriler hiçbir zaman art arda gelmez. Akışın başındaki taze kartlar da
+//   önce seçilen alanlardan alınır.
+
 /** Seçilen alanlardan gelen kartların hedef oranı, 0–1. */
 export const INTEREST_FEED_SHARE = 0.7;
+
+/** Seçilen alana ait bir kategorinin art arda gelebileceği en fazla kart sayısı. */
+export const INTEREST_MAX_RUN = 2;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,38 +66,80 @@ function isPreferred(item: FeedIndexItem, interests: readonly InterestKey[]): bo
   return key !== null && interests.includes(key);
 }
 
-/** Karıştırılmış listeyi tercih edilen / diğer diye ayırıp oranla birleştirir; kendi içindeki sıra korunur. */
+type RunState = { category: string | null; run: number } | undefined;
+type MaxRun = (item: FeedIndexItem) => number;
+
+/**
+ * Karıştırılmış listeyi tercih edilen / diğer diye ayırıp hedef orana göre birleştirir; kendi içindeki sıra korunur.
+ * Oran, rastgele yazı-tura yerine "şimdiye kadarki pay hedefin gerisindeyse tercih edilen al" ile tutturulur
+ * (küçük rastgele sapmayla); koşu sınırı dolunca karşı sınıftan kart gelir. `start` önceki kartların koşu durumu,
+ * `done` önceki kartların sayısı ve içindeki tercih edilenler (baş kısımdaki taze kartlar).
+ */
 function weightedMerge(
   list: readonly FeedIndexItem[],
-  interests: readonly InterestKey[],
+  isPref: (item: FeedIndexItem) => boolean,
   share: number,
   random: () => number,
+  maxRun: MaxRun,
+  start: RunState,
+  done: { total: number; pref: number },
 ): FeedIndexItem[] {
   const pref: FeedIndexItem[] = [];
   const other: FeedIndexItem[] = [];
   for (const item of list) {
-    (isPreferred(item, interests) ? pref : other).push(item);
+    (isPref(item) ? pref : other).push(item);
   }
   const out: FeedIndexItem[] = [];
   let p = 0;
   let o = 0;
+  let state = start;
+  let total = done.total;
+  let prefCount = done.pref;
+  const fits = (item: FeedIndexItem): boolean =>
+    !(state && item.category === state.category && state.run + 1 > maxRun(item));
   while (p < pref.length || o < other.length) {
-    const takePref = p < pref.length && (o >= other.length || random() < share);
-    out.push(takePref ? pref[p++] : other[o++]);
+    let takePref: boolean;
+    if (p >= pref.length) takePref = false;
+    else if (o >= other.length) takePref = true;
+    else {
+      const behind = prefCount < share * (total + 1) + (random() - 0.5);
+      const canPref = fits(pref[p]);
+      const canOther = fits(other[o]);
+      takePref = canPref !== canOther ? canPref : behind;
+    }
+    const chosen = takePref ? pref[p++] : other[o++];
+    out.push(chosen);
+    state = endState([chosen], state);
+    total++;
+    if (takePref) prefCount++;
   }
   return out;
 }
 
-/** Aynı kategori arka arkaya gelmesin: çakışan kartı, ilk farklı kategorili kartla değiştir. */
+/** Listenin sonundaki koşuyu (aynı kategorinin art arda sayısı) başlangıç durumuna ekleyerek hesaplar. */
+function endState(list: readonly FeedIndexItem[], start: RunState): RunState {
+  let state = start;
+  for (const item of list) {
+    state = {
+      category: item.category,
+      run: state && state.category === item.category ? state.run + 1 : 1,
+    };
+  }
+  return state;
+}
+
+/** Aynı kategori izin verilenden fazla art arda gelmesin: çakışan kartı, ilk farklı kategorili kartla değiştir. */
 function spreadCategories(
   list: FeedIndexItem[],
-  previous: string | null | undefined,
+  previous: RunState,
+  maxRun: MaxRun,
   sameClass?: (a: FeedIndexItem, b: FeedIndexItem) => boolean,
 ): FeedIndexItem[] {
   const out = list.slice();
-  let prev = previous;
+  let state = previous;
   for (let i = 0; i < out.length; i++) {
-    if (prev !== undefined && out[i].category === prev) {
+    if (state && out[i].category === state.category && state.run + 1 > maxRun(out[i])) {
+      const prev = state.category;
       // Kalanlar arasında en kalabalık farklı kategoriden ilk kartı seç (sonda tıkanmayı önler).
       const counts = new Map<string | null, number>();
       for (let j = i + 1; j < out.length; j++) {
@@ -114,30 +165,81 @@ function spreadCategories(
       if (pick === -1) pick = choose(false);
       if (pick !== -1) [out[i], out[pick]] = [out[pick], out[i]];
     }
-    prev = out[i].category;
+    state = {
+      category: out[i].category,
+      run: state && state.category === out[i].category ? state.run + 1 : 1,
+    };
   }
-  return repairTail(out, previous);
+  return repairTail(out, previous, maxRun, sameClass !== undefined);
 }
 
-/** Açgözlü geçiş sonda tıkanırsa: çakışan kartı, iki yanında çakışma yaratmayan bir yerle değiştir. */
-function repairTail(list: FeedIndexItem[], previous: string | null | undefined): FeedIndexItem[] {
+/** Açgözlü geçiş sonda tıkanırsa: çakışan kartı, koşu sınırını aşmayacak bir yerle değiştir. */
+function repairTail(
+  list: FeedIndexItem[],
+  previous: RunState,
+  maxRun: MaxRun,
+  nearestFirst: boolean,
+): FeedIndexItem[] {
   const out = list.slice();
+  // i. kartın içinde bulunduğu koşunun uzunluğu (öncesindeki karttan gelen koşu dahil) izin verileni aşıyor mu?
   const clash = (i: number): boolean => {
     if (i < 0 || i >= out.length) return false;
-    const before = i === 0 ? previous : out[i - 1].category;
-    const after = i + 1 < out.length ? out[i + 1].category : undefined;
-    return out[i].category === before || out[i].category === after;
+    const cat = out[i].category;
+    let len = 1;
+    let l = i - 1;
+    while (l >= 0 && out[l].category === cat) {
+      len++;
+      l--;
+    }
+    if (l < 0 && previous && previous.category === cat) len += previous.run;
+    for (let r = i + 1; r < out.length && out[r].category === cat; r++) len++;
+    return len > maxRun(out[i]);
   };
   for (let i = 0; i < out.length; i++) {
     if (!clash(i)) continue;
-    for (let k = 0; k < out.length; k++) {
-      if (k === i || out[k].category === out[i].category) continue;
+    // İlgi alanı varsa en yakın aday önce denenir (i-1, i+1, i-2, ...); baştaki kartlar yerinde kalır.
+    for (let step = 0; step < 2 * out.length; step++) {
+      let k: number;
+      if (nearestFirst) {
+        const d = (step >> 1) + 1;
+        k = step % 2 === 0 ? i - d : i + d;
+        if (k < 0 || k >= out.length) continue;
+      } else {
+        k = step;
+        if (k >= out.length) break;
+      }
+      if (out[k].category === out[i].category) continue;
       [out[i], out[k]] = [out[k], out[i]];
       if (!clash(i) && !clash(k)) break;
       [out[i], out[k]] = [out[k], out[i]];
     }
   }
   return out;
+}
+
+/**
+ * İlgi alanı seçiliyken baş kısım: önce seçilen alanlardaki taze kartlar, yetmezse diğer tazeler.
+ * Koşu sınırını aşmayan ilk adayı alır; hepsi aşıyorsa sıradaki adayı olduğu gibi alır.
+ */
+function pickInterestLead(
+  prefFresh: readonly FeedIndexItem[],
+  otherFresh: readonly FeedIndexItem[],
+  count: number,
+  maxRun: MaxRun,
+): FeedIndexItem[] {
+  const candidates = [...prefFresh, ...otherFresh];
+  const lead: FeedIndexItem[] = [];
+  let state: RunState;
+  while (lead.length < count && candidates.length) {
+    let idx = candidates.findIndex(
+      (c) => !(state && c.category === state.category && state.run + 1 > maxRun(c)),
+    );
+    if (idx === -1) idx = 0;
+    const [chosen] = candidates.splice(idx, 1);
+    lead.push(chosen);
+    state = endState([chosen], state);
+  }
+  return lead;
 }
 
 export function buildFeedOrder(items: FeedIndexItem[], opts: FeedOrderOptions): string[] {
@@ -161,34 +263,70 @@ export function buildFeedOrder(items: FeedIndexItem[], opts: FeedOrderOptions): 
     const t = itemTime(i);
     return !Number.isNaN(t) && t >= cutoff;
   });
-  // Kartlar toplu yayınlandığından aynı saati taşır; "en yeni" herkese aynı kartları verirdi.
-  // Bu yüzden öne alınan taze kartlar tazeler arasından rastgele seçilir.
-  const lead = shuffle(fresh, random).slice(0, freshLead);
-  const leadIds = new Set(lead.map((i) => i.id));
   const interests = opts.interests ?? [];
   const share = opts.interestShare ?? INTEREST_FEED_SHARE;
-  // Tercih ağırlığı, kategori dağıtımından önce uygulanır; "art arda aynı kategori yok" kuralı orana üstündür.
-  const sameClass = interests.length
-    ? (a: FeedIndexItem, b: FeedIndexItem) =>
-        isPreferred(a, interests) === isPreferred(b, interests)
+  const hasInterests = interests.length > 0;
+  // Kategori metni normalize etmek pahalı; sonuç kategori başına bir kez hesaplanır.
+  const prefByCategory = new Map<string | null, boolean>();
+  const isPref = (item: FeedIndexItem): boolean => {
+    let v = prefByCategory.get(item.category);
+    if (v === undefined) {
+      v = isPreferred(item, interests);
+      prefByCategory.set(item.category, v);
+    }
+    return v;
+  };
+  // Seçilen alana ait kategori en çok INTEREST_MAX_RUN art arda; diğerleri art arda gelmez.
+  const maxRun: MaxRun = hasInterests ? (i) => (isPref(i) ? INTEREST_MAX_RUN : 1) : () => 1;
+  // Kartlar toplu yayınlandığından aynı saati taşır; "en yeni" herkese aynı kartları verirdi.
+  // Bu yüzden öne alınan taze kartlar tazeler arasından rastgele seçilir; ilgi alanı varsa seçilenler önce.
+  const lead = hasInterests
+    ? pickInterestLead(
+        shuffle(
+          fresh.filter((i) => isPref(i)),
+          random,
+        ),
+        shuffle(
+          fresh.filter((i) => !isPref(i)),
+          random,
+        ),
+        freshLead,
+        maxRun,
+      )
+    : shuffle(fresh, random).slice(0, freshLead);
+  const leadIds = new Set(lead.map((i) => i.id));
+  // Tercih ağırlığı, kategori dağıtımından önce uygulanır.
+  const sameClass = hasInterests
+    ? (a: FeedIndexItem, b: FeedIndexItem) => isPref(a) === isPref(b)
     : undefined;
-  const weigh = (list: FeedIndexItem[]): FeedIndexItem[] =>
-    interests.length ? weightedMerge(list, interests, share, random) : list;
+  const leadEnd = endState(lead, undefined);
+  const leadDone = {
+    total: lead.length,
+    pref: lead.filter((i) => isPref(i)).length,
+  };
+  const weigh = (
+    list: FeedIndexItem[],
+    start: RunState,
+    done: { total: number; pref: number },
+  ): FeedIndexItem[] =>
+    hasInterests ? weightedMerge(list, isPref, share, random, maxRun, start, done) : list;
   const rest = weigh(
     shuffle(
       unseen.filter((i) => !leadIds.has(i.id)),
       random,
     ),
+    leadEnd,
+    leadDone,
   );
 
   // Öne alınan taze kartlar yerinde kalır; kategori dağıtımı sadece onlardan sonrasına uygulanır.
-  const head = [
-    ...lead,
-    ...spreadCategories(rest, lead.length ? lead[lead.length - 1].category : undefined, sameClass),
-  ];
+  const spreadRest = spreadCategories(rest, leadEnd, maxRun, sameClass);
+  const head = [...lead, ...spreadRest];
+  const headEnd = endState(spreadRest, leadEnd);
   const tail = spreadCategories(
-    weigh(shuffle(seen, random)),
-    head.length ? head[head.length - 1].category : undefined,
+    weigh(shuffle(seen, random), headEnd, { total: 0, pref: 0 }),
+    headEnd,
+    maxRun,
     sameClass,
   );
 
