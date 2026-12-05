@@ -201,15 +201,90 @@ describe('buildFeedOrder with interests', () => {
     for (const n of counts) expect(n).toBeGreaterThan(40 * 0.25);
   });
 
-  it('art arda aynı kategori yok', () => {
+  it('seçilen kategori en çok 2 art arda, diğerleri hiç art arda değil', () => {
     const items = many(25);
     const cats = catOf(items);
     for (const seed of [1, 2, 3]) {
       const order = buildFeedOrder(items, { seenIds, seed, now: NOW, interests: ['bilim'] });
+      let run = 1;
       for (let i = 1; i < order.length; i++) {
-        expect(cats.get(order[i])).not.toBe(cats.get(order[i - 1]));
+        run = cats.get(order[i]) === cats.get(order[i - 1]) ? run + 1 : 1;
+        const limit = cats.get(order[i]) === 'Bilim' ? 2 : 1;
+        expect(run).toBeLessThanOrEqual(limit);
       }
     }
+  });
+
+  it('tek alan seçili ve taze kartların hepsi o alandan olsa da ilk 3 kartta 3lü koşu yok', () => {
+    const items: FeedIndexItem[] = [
+      item('t1', 'Tarih', 1),
+      item('t2', 'Tarih', 1),
+      item('t3', 'Tarih', 1),
+      item('t4', 'Tarih', 1),
+      item('o1', 'Bilim', 1),
+      item('o2', 'Spor', 40),
+      item('o3', 'Sağlık', 40),
+      item('t5', 'Tarih', 40),
+    ];
+    const cats = catOf(items);
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const first3 = buildFeedOrder(items, { seenIds, seed, now: NOW, interests: ['tarih'] })
+        .slice(0, 3)
+        .map((id) => cats.get(id));
+      expect(new Set(first3).size).toBeGreaterThan(1);
+      expect(first3.filter((c) => c === 'Tarih').length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('seçilen alanın taze kartı yoksa baş kısım diğer tazelerle dolar', () => {
+    const items: FeedIndexItem[] = [
+      item('f1', 'Bilim', 1),
+      item('f2', 'Spor', 2),
+      item('f3', 'Sağlık', 3),
+      ...Array.from({ length: 10 }, (_, i) => item(`t${i}`, 'Tarih', 40 + i)),
+    ];
+    for (const seed of [1, 2, 3, 4]) {
+      const order = buildFeedOrder(items, { seenIds, seed, now: NOW, interests: ['tarih'] });
+      expect([...order].sort()).toEqual(items.map((i) => i.id).sort());
+      expect(new Set(order.slice(0, 3))).toEqual(new Set(['f1', 'f2', 'f3']));
+    }
+  });
+
+  it('gerçek dağılımda seçilen alan ilk 10 kartta öne çıkar', () => {
+    const DIST: [string, number, number][] = [
+      ['🔬 BİLİM', 357, 45],
+      ['📜 TARİH', 338, 100],
+      ['🎨 SANAT & KÜLTÜR', 94, 59],
+      ['💻 TEKNOLOJİ', 70, 19],
+      ['👤 BİYOGRAFİ', 70, 22],
+      ['🧠 FELSEFE', 43, 0],
+      ['🌱 SAĞLIK', 35, 7],
+      ['🏆 SPOR', 28, 11],
+      ['🌍 ÇEVRE', 4, 0],
+    ];
+    const items: FeedIndexItem[] = [];
+    for (const [cat, total, fresh] of DIST) {
+      for (let i = 0; i < total; i++) {
+        items.push(item(`${cat}-${i}`, cat, i < fresh ? 2 : 60));
+      }
+    }
+    const cats = catOf(items);
+    const average = (key: 'tarih' | 'spor' | 'felsefe', label: string): number => {
+      let sum = 0;
+      for (let seed = 1; seed <= 100; seed++) {
+        const order = buildFeedOrder(items, { seenIds, seed, now: NOW, interests: [key] });
+        sum += order.slice(0, 10).filter((id) => cats.get(id)?.includes(label)).length;
+      }
+      return sum / 100;
+    };
+    const tarih = average('tarih', 'TARİH');
+    const spor = average('spor', 'SPOR');
+    const felsefe = average('felsefe', 'FELSEFE');
+    console.info(`ilk 10 ortalama: tarih=${tarih} spor=${spor} felsefe=${felsefe}`);
+    expect(tarih).toBeGreaterThanOrEqual(6);
+    expect(spor).toBeGreaterThanOrEqual(6);
+    // Taze felsefe kartı yok: baş kısım 3 diğer taze kartla dolar, ardından en iyi ihtimal 2+2+1 = 5.
+    expect(felsefe).toBeGreaterThanOrEqual(5);
   });
 
   it('seçilen tükenince diğerleri sürer', () => {
