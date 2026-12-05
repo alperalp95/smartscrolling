@@ -87,6 +87,7 @@ Bildirim ekranındaki metinleri ve sebepleri değiştirmek için `apps/mobile/sr
 - Kurulum: Maestro `C:\Users\<kullanıcı>\.maestro` altında durur; `JAVA_HOME` Android Studio'nun `jbr` klasörünü göstermelidir.
 - Analitiği kapatmak için: `MAESTRO_CLI_NO_ANALYTICS=1`
 - Misafir akışları: `npm run test:e2e:maestro`
+- `interest-onboarding.yaml` uygulama verisini sildiği için (`clearState`) yalnız üretim/preview APK'da çalışır; dev build'de sunucu adresi silinir.
 - Hesap akışları (bilgiler dosyaya yazılmaz):
   `maestro test -e MAESTRO_TEST_EMAIL=... -e MAESTRO_TEST_PASSWORD=... .maestro/card-ask-account.yaml`
 - Tüm akışlar `.maestro/subflows/launch.yaml` ile açılır; geliştirme sürümünde Expo sunucu ekranını kendisi geçer. Metro farklı portta ise: `-e DEV_SERVER_URL=http://10.0.2.2:<port>`
