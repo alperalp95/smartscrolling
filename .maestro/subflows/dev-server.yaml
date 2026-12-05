@@ -1,0 +1,30 @@
+appId: com.smartscrolling.mobile
+env:
+  # Varsayilan Metro adresi (emulatorde bilgisayar = 10.0.2.2). Degistirmek icin: -e DEV_SERVER_URL=...
+  DEV_SERVER_URL: http://10.0.2.2:8090
+---
+# Uygulama acildiktan sonra gelistirme surumunun sunucu ekranini gecer.
+# Uretim/preview APK'da sunucu ekrani cikmaz, ilgili adimlar atlanir.
+# Beklenen ekranlar: sunucu ekrani, "Continue" (gelistirici menusu), akis sekmesi ("Akış")
+# ya da ilk acilistaki ilgi alani ekrani ("Neyi merak ediyorsun?").
+- extendedWaitUntil:
+    visible: "http://localhost:8081|Akış|Continue|Neyi merak ediyorsun.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "http://localhost:8081"
+    commands:
+      - tapOn: "http://localhost:8081"
+      - inputText: ${DEV_SERVER_URL}
+      - tapOn: "Connect"
+      - extendedWaitUntil:
+          visible: "Akış|Continue|Neyi merak ediyorsun.*"
+          timeout: 90000
+- tapOn:
+    text: "Continue"
+    optional: true
+- runFlow:
+    when:
+      visible: "Reload"
+    commands:
+      - pressKey: back

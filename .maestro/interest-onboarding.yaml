@@ -1,9 +1,10 @@
 appId: com.smartscrolling.mobile
-# Ilk acilis ilgi alani ekrani. clearState kullandigi icin dev build'de sunucu adresi silinir:
-# bu akis yalniz uretim/preview APK'da calisir.
+# Ilk acilis ilgi alani ekrani. clearState uygulama verisini siler; gelistirme surumunde
+# sunucu adresi de silindigi icin dev-server alt akisi adresi yeniden girer.
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/dev-server.yaml
 - extendedWaitUntil:
     visible:
       id: interests-screen
