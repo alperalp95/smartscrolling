@@ -36,7 +36,7 @@ export function InterestTile({
   const popStyle = usePopStyle(selected);
   return (
     <Reanimated.View style={[s.wrap, enterStyle]}>
-      <Reanimated.View style={[s.wrap, press.style]}>
+      <Reanimated.View style={press.style}>
         <TouchableOpacity
           onPress={() => {
             haptic.select();
@@ -70,7 +70,6 @@ export function InterestTile({
 const s = StyleSheet.create({
   wrap: { flex: 1 },
   tile: {
-    flex: 1,
     height: TILE_HEIGHT,
     justifyContent: 'space-between',
     padding: space.md,
