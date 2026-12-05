@@ -5,7 +5,7 @@ import { normalizeStoredInterests } from '../lib/interests';
 import { loadSeenFactIds, resetSeenFactIds } from '../lib/seenFacts';
 import { supabase } from '../lib/supabase';
 import type { FactRow, FactType } from '../types';
-import { useOnboardingStore } from './onboardingStore';
+import { useOnboardingStore, waitForInterestsHydration } from './onboardingStore';
 
 interface FeedState {
   facts: FactType[];
@@ -101,6 +101,8 @@ async function computeFeedOrder(
   seed: number,
   excludeIds: ReadonlySet<string>,
 ): Promise<string[]> {
+  // Seçimler telefondan okunmadan sıra kurulmaz; yoksa akış seçimsiz kurulur.
+  await waitForInterestsHydration();
   let seenIds = new Set(await loadSeenFactIds());
   if (index.length > 0 && !index.some((item) => !seenIds.has(item.id))) {
     await resetSeenFactIds();

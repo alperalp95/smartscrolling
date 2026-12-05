@@ -130,4 +130,41 @@ describe('RootLayout ilgi alanı birleştirme', () => {
       expect(useOnboardingStore.getState().hasResolvedAccountInterests).toBe(true),
     );
   });
+
+  it('aynı kullanıcı için ikinci oturum olayında birleştirme tekrarlanmaz', async () => {
+    (fetchUserPreferences as jest.Mock).mockResolvedValue(prefs(['bilim']));
+    useOnboardingStore.setState({ selectedInterests: ['tarih'] });
+    render(<RootLayout />);
+    authChange()('SIGNED_IN', { user: { id: 'u1' } });
+    await waitFor(() => expect(useOnboardingStore.getState().selectedInterests).toEqual(['bilim']));
+
+    useOnboardingStore.setState({ selectedInterests: ['spor'] });
+    authChange()('TOKEN_REFRESHED', { user: { id: 'u1' } });
+    await waitFor(() => expect(fetchUserPreferences).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(useOnboardingStore.getState().selectedInterests).toEqual(['spor']);
+  });
+
+  it('misafirde çözüldü, premium sorgusunu beklemeden olur', async () => {
+    const { hydratePremiumEntitlement } = jest.requireMock('../lib/premiumEntitlements') as {
+      hydratePremiumEntitlement: jest.Mock;
+    };
+    hydratePremiumEntitlement.mockImplementationOnce(() => new Promise(() => {}));
+    render(<RootLayout />);
+    authChange()('SIGNED_OUT', null);
+    await waitFor(() =>
+      expect(useOnboardingStore.getState().hasResolvedAccountInterests).toBe(true),
+    );
+  });
+
+  it('getSession zaman aşımında çözüldü olur', async () => {
+    jest.useFakeTimers();
+    try {
+      render(<RootLayout />);
+      jest.advanceTimersByTime(3600);
+      expect(useOnboardingStore.getState().hasResolvedAccountInterests).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

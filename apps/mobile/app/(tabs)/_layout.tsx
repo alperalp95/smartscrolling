@@ -7,14 +7,18 @@ import { useOnboardingStore } from '../../src/store/onboardingStore';
 export default function TabLayout() {
   const refreshFacts = useFeedStore((state) => state.refreshFacts);
   const bumpFeedRotation = useFeedStore((state) => state.bumpFeedRotation);
-  const shouldShowInterestPicker = useOnboardingStore(
-    (state) =>
-      state.hasHydratedInterests &&
-      state.hasResolvedAccountInterests &&
-      !state.hasSeenInterestPicker,
+  const hasHydratedInterests = useOnboardingStore((state) => state.hasHydratedInterests);
+  const hasResolvedAccountInterests = useOnboardingStore(
+    (state) => state.hasResolvedAccountInterests,
   );
+  const hasSeenInterestPicker = useOnboardingStore((state) => state.hasSeenInterestPicker);
 
-  if (shouldShowInterestPicker) {
+  // Karar verilene kadar sekmeler ve akış hiç çizilmez (bir an görünüp kaybolmasın).
+  if (!hasHydratedInterests || (!hasSeenInterestPicker && !hasResolvedAccountInterests)) {
+    return null;
+  }
+
+  if (!hasSeenInterestPicker) {
     return <Redirect href="/interests" />;
   }
 

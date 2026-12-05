@@ -113,11 +113,24 @@ describe('InterestsScreen', () => {
     mockUser = { id: 'u1' };
     mockStoredSelection = ['spor'];
     const { getByTestId } = render(<InterestsScreen />);
+    fireEvent.press(getByTestId('interest-tile-bilim'));
     fireEvent.press(getByTestId('interests-save'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(updateUserInterests).toHaveBeenCalledWith('u1', ['spor']);
-    expect(mockSetSelected).toHaveBeenCalledWith(['spor']);
+    expect(updateUserInterests).toHaveBeenCalledWith('u1', ['spor', 'bilim']);
+    expect(mockSetSelected).toHaveBeenCalledWith(['spor', 'bilim']);
     expect(mockApply).toHaveBeenCalled();
+  });
+
+  it('mode=settings: seçim değişmediyse akış yeniden kurulmaz (sırasız karşılaştırma)', async () => {
+    mockParams = { mode: 'settings' };
+    mockStoredSelection = ['spor', 'bilim'];
+    const { getByTestId } = render(<InterestsScreen />);
+    // Sırayı değiştirerek aynı kümeye dön.
+    fireEvent.press(getByTestId('interest-tile-spor'));
+    fireEvent.press(getByTestId('interest-tile-spor'));
+    fireEvent.press(getByTestId('interests-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApply).not.toHaveBeenCalled();
   });
 
   it('mode=settings: kayıt hatasında showDialog çağrılır, router.back çağrılmaz', async () => {

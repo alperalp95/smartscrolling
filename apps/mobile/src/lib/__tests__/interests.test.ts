@@ -64,3 +64,22 @@ describe('INTEREST_CATEGORIES', () => {
     ]);
   });
 });
+
+describe('categoryToInterestKey (yerel ayarı yok sayan motor)', () => {
+  const original = String.prototype.toLocaleLowerCase;
+  beforeEach(() => {
+    String.prototype.toLocaleLowerCase = function (this: string) {
+      return this.toLowerCase();
+    };
+  });
+  afterEach(() => {
+    String.prototype.toLocaleLowerCase = original;
+  });
+
+  it.each([
+    ['🔬 BİLİM', 'bilim'],
+    ['🌱 SAĞLIK', 'saglik'],
+  ])('%s -> %s', (input, expected) => {
+    expect(categoryToInterestKey(input)).toBe(expected);
+  });
+});

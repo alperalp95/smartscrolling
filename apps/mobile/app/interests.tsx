@@ -51,8 +51,12 @@ export default function InterestsScreen() {
   }
 
   function commitLocally() {
+    const unchanged =
+      selected.length === storedInterests.length &&
+      selected.every((key) => storedInterests.includes(key));
     setSelectedInterests(selected);
     completeInterestPicker();
+    if (isSettings && unchanged) return;
     void useFeedStore.getState().applyInterestsChange();
   }
 

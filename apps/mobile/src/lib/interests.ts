@@ -74,11 +74,15 @@ const FOLD: Record<string, string> = {
 };
 
 function foldKey(s: string): string {
-  return s
-    .toLocaleLowerCase('tr-TR')
-    .replace(/[ığüşöç]/g, (ch) => FOLD[ch] ?? ch)
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  return (
+    s
+      // toLocaleLowerCase bazı motorlarda yerel ayarı yok sayar ("İ" -> "i̇"); önce elle çevrilir.
+      .replace(/[İI]/g, 'i')
+      .toLowerCase()
+      .replace(/[ığüşöç]/g, (ch) => FOLD[ch] ?? ch)
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+  );
 }
 
 /** Kart kategorisini ("🔬 BİLİM", "Bilim", "science") ilgi alanı anahtarına çevirir; tanınmazsa null. */

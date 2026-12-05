@@ -2,8 +2,9 @@ import { render } from '@testing-library/react-native';
 import TabLayout from '../../app/(tabs)/_layout';
 import { useOnboardingStore } from '../store/onboardingStore';
 
+const mockTabs = jest.fn((_props?: unknown) => null);
 jest.mock('expo-router', () => {
-  const Tabs = Object.assign(() => null, { Screen: () => null });
+  const Tabs = Object.assign((props: unknown) => mockTabs(props), { Screen: () => null });
   return { Tabs, Redirect: jest.fn(() => null) };
 });
 jest.mock('../../components/ui/tab-bar', () => ({ TabBar: () => null }));
@@ -23,7 +24,10 @@ function setState(patch: {
 }
 
 describe('TabLayout ilk açılış yönlendirmesi', () => {
-  beforeEach(() => Redirect.mockClear());
+  beforeEach(() => {
+    Redirect.mockClear();
+    mockTabs.mockClear();
+  });
 
   it('görülmedi + okundu + hesap çözüldü: /interests', () => {
     setState({
@@ -66,5 +70,37 @@ describe('TabLayout ilk açılış yönlendirmesi', () => {
     });
     render(<TabLayout />);
     expect(Redirect).not.toHaveBeenCalled();
+  });
+
+  it('depo okunmadıysa hiçbir şey çizmez', () => {
+    setState({
+      hasSeenInterestPicker: false,
+      hasHydratedInterests: false,
+      hasResolvedAccountInterests: true,
+    });
+    render(<TabLayout />);
+    expect(mockTabs).not.toHaveBeenCalled();
+    expect(Redirect).not.toHaveBeenCalled();
+  });
+
+  it('görülmedi + hesap çözülmedi: hiçbir şey çizmez', () => {
+    setState({
+      hasSeenInterestPicker: false,
+      hasHydratedInterests: true,
+      hasResolvedAccountInterests: false,
+    });
+    render(<TabLayout />);
+    expect(mockTabs).not.toHaveBeenCalled();
+    expect(Redirect).not.toHaveBeenCalled();
+  });
+
+  it('görüldüyse hesap çözülmese de sekmeler çizilir', () => {
+    setState({
+      hasSeenInterestPicker: true,
+      hasHydratedInterests: true,
+      hasResolvedAccountInterests: false,
+    });
+    render(<TabLayout />);
+    expect(mockTabs).toHaveBeenCalled();
   });
 });

@@ -81,8 +81,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     let mergedGuestSeriesFor: string | null = null;
+    let mergedInterestsFor: string | null = null;
 
     async function syncSessionSideEffects(userId?: string) {
+      if (!userId) {
+        // Misafirde hesapla birleştirilecek bir şey yok; akış premium sorgusunu beklemesin.
+        markAccountInterestsResolved();
+      }
       setHasPremium(await hydratePremiumEntitlement(userId));
 
       if (userId && mergedGuestSeriesFor !== userId) {
@@ -95,23 +100,29 @@ export default function RootLayout() {
       }
       if (!userId) {
         mergedGuestSeriesFor = null;
+        mergedInterestsFor = null;
       }
 
       if (userId) {
+        const mergeInterests = mergedInterestsFor !== userId;
+        mergedInterestsFor = userId;
         try {
           const prefs = await fetchUserPreferences(userId);
           hydrateDailyGoal(prefs.dailyGoal);
-          await waitForInterestsHydration();
-          const localInterests = useOnboardingStore.getState().selectedInterests;
-          if (prefs.interests.length > 0) {
-            hydrateInterestPicker(prefs.interests);
-            if (prefs.interests.join(',') !== localInterests.join(',')) {
-              void useFeedStore.getState().applyInterestsChange();
+          if (mergeInterests) {
+            // İlgi alanı birleştirmesi kullanıcı başına oturumda bir kez (token yenilemede değil).
+            await waitForInterestsHydration();
+            const localInterests = useOnboardingStore.getState().selectedInterests;
+            if (prefs.interests.length > 0) {
+              hydrateInterestPicker(prefs.interests);
+              if (prefs.interests.join(',') !== localInterests.join(',')) {
+                void useFeedStore.getState().applyInterestsChange();
+              }
+            } else if (localInterests.length > 0) {
+              void updateUserInterests(userId, localInterests).catch((error) => {
+                console.warn('[ProfilePrefs] interests upload failed:', error);
+              });
             }
-          } else if (localInterests.length > 0) {
-            void updateUserInterests(userId, localInterests).catch((error) => {
-              console.warn('[ProfilePrefs] interests upload failed:', error);
-            });
           }
           markAccountInterestsResolved();
           hydrateNotificationPreference(prefs.notificationsEnabled, prefs.notificationTime);
@@ -130,13 +141,13 @@ export default function RootLayout() {
           }
         } catch (error) {
           console.warn('[ProfilePrefs] hydrate failed:', error);
+          mergedInterestsFor = null;
           markAccountInterestsResolved();
         }
 
         await syncSavedFacts();
       } else {
         resetOnboarding();
-        markAccountInterestsResolved();
         clearSavedFacts();
         await cancelSmartScrollingScheduledNotifications();
       }
@@ -152,6 +163,7 @@ export default function RootLayout() {
 
       console.warn('[Auth] getSession timeout fallback triggered.');
       setSession(null);
+      markAccountInterestsResolved();
       finishInitializing();
     }, 3500);
 
