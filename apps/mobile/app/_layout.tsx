@@ -31,7 +31,7 @@ import { fetchActivitySummary } from '../src/lib/userActivity';
 import { fetchUserPreferences, updateUserInterests } from '../src/lib/userPreferences';
 import { useAuthStore } from '../src/store/authStore';
 import { useFeedStore } from '../src/store/feedStore';
-import { useOnboardingStore } from '../src/store/onboardingStore';
+import { useOnboardingStore, waitForInterestsHydration } from '../src/store/onboardingStore';
 import { colors } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -101,6 +101,7 @@ export default function RootLayout() {
         try {
           const prefs = await fetchUserPreferences(userId);
           hydrateDailyGoal(prefs.dailyGoal);
+          await waitForInterestsHydration();
           const localInterests = useOnboardingStore.getState().selectedInterests;
           if (prefs.interests.length > 0) {
             hydrateInterestPicker(prefs.interests);

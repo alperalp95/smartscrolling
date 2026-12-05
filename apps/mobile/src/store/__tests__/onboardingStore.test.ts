@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useOnboardingStore } from '../onboardingStore';
+import { useOnboardingStore, waitForInterestsHydration } from '../onboardingStore';
 
 const KEY = 'smartscrolling-onboarding-interests';
 
@@ -79,5 +79,19 @@ describe('onboardingStore ilgi alanları', () => {
     await new Promise((r) => setTimeout(r, 0));
     const raw = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}');
     expect(Object.keys(raw.state).sort()).toEqual(['hasSeenInterestPicker', 'selectedInterests']);
+  });
+
+  it('waitForInterestsHydration telefon kaydı okunana kadar bekler', async () => {
+    useOnboardingStore.setState({ hasHydratedInterests: false });
+    let done = false;
+    const wait = waitForInterestsHydration().then(() => {
+      done = true;
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(done).toBe(false);
+    useOnboardingStore.setState({ hasHydratedInterests: true });
+    await wait;
+    expect(done).toBe(true);
+    await expect(waitForInterestsHydration()).resolves.toBeUndefined();
   });
 });

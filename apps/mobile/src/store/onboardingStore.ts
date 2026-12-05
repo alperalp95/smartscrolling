@@ -109,6 +109,8 @@ export const useOnboardingStore = create<OnboardingState>()(
         hasSeenInterestPicker: state.hasSeenInterestPicker,
       }),
       onRehydrateStorage: () => (state, error) => {
+        // Not: hesapla birleştirme bunu bekler (waitForInterestsHydration); yoksa sonradan okunan
+        // telefon kaydı hesaptan gelen seçimin üzerine yazardı.
         if (error || !state) {
           useOnboardingStore.setState({ hasHydratedInterests: true });
           return;
@@ -122,3 +124,19 @@ export const useOnboardingStore = create<OnboardingState>()(
     },
   ),
 );
+
+/** Telefondaki ilgi alanı kaydı okunana kadar bekler (okunduysa hemen döner). */
+export function waitForInterestsHydration(): Promise<void> {
+  if (useOnboardingStore.getState().hasHydratedInterests) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const unsubscribe = useOnboardingStore.subscribe((state) => {
+      if (state.hasHydratedInterests) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
