@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { TouchableOpacity } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { usePopStyle, usePressScale } from '../../src/lib/motion';
 import { colors } from '../../src/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -12,6 +14,7 @@ type IconButtonProps = {
   color?: string;
   active?: boolean;
   activeName?: IconName;
+  popOnActive?: boolean;
   testID?: string;
   accessibilityLabel: string;
 };
@@ -29,12 +32,17 @@ export function IconButton({
   color = colors.text,
   active,
   activeName,
+  popOnActive = false,
   testID,
   accessibilityLabel,
 }: IconButtonProps) {
+  const press = usePressScale();
+  const pop = usePopStyle(popOnActive && !!active);
   return (
     <TouchableOpacity
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       hitSlop={8}
       activeOpacity={0.7}
       accessibilityRole="button"
@@ -42,7 +50,11 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      <Ionicons name={active ? filledName(name, activeName) : name} size={size} color={color} />
+      <Reanimated.View style={press.style}>
+        <Reanimated.View style={pop}>
+          <Ionicons name={active ? filledName(name, activeName) : name} size={size} color={color} />
+        </Reanimated.View>
+      </Reanimated.View>
     </TouchableOpacity>
   );
 }

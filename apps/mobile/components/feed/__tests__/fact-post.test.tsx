@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import type { FactType } from '../../../src/types';
 import { FactPost, type FactPostProps } from '../fact-post';
 
@@ -10,7 +11,10 @@ jest.mock('../../../src/lib/useShareFact', () => ({
     shareHost: null,
   }),
 }));
-jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  useReducedMotion: jest.fn(() => false),
+}));
 jest.mock('expo-linear-gradient', () => {
   const { View } = require('react-native');
   return { LinearGradient: View };
@@ -177,5 +181,21 @@ describe('FactPost', () => {
     fireEvent.press(getByTestId('feed-share-button'));
     expect(mockShareFact).toHaveBeenCalledTimes(1);
     expect(mockShareFact).toHaveBeenCalledWith(item);
+  });
+
+  it('like button fires a haptic tap and toggles like', () => {
+    (Haptics.impactAsync as jest.Mock).mockClear();
+    const { props, getByTestId } = renderPost(makeFact());
+    fireEvent.press(getByTestId('feed-like-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(props.toggleLike).toHaveBeenCalledWith('f1');
+  });
+
+  it('save button fires a haptic tap and toggles save', () => {
+    (Haptics.impactAsync as jest.Mock).mockClear();
+    const { props, getByTestId } = renderPost(makeFact());
+    fireEvent.press(getByTestId('feed-save-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(props.toggleSave).toHaveBeenCalledWith('f1');
   });
 });

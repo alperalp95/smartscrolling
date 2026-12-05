@@ -3,6 +3,8 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps, ReactNode } from 'react';
 import { type StyleProp, StyleSheet, Text, type TextStyle, TouchableOpacity } from 'react-native';
+import Reanimated from 'react-native-reanimated';
+import { usePressScale } from '../../src/lib/motion';
 import { colors, radius, space, type } from '../../src/theme';
 
 type GradientButtonProps = {
@@ -26,28 +28,33 @@ export function GradientButton({
   testID,
 }: GradientButtonProps) {
   const pill = size === 'pill';
+  const press = usePressScale();
   return (
-    <TouchableOpacity
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      testID={testID}
-      style={[pill ? s.pillWrap : s.mdWrap, disabled && s.disabled]}
-    >
-      <LinearGradient
-        colors={colors.brandGradient}
-        start={start}
-        end={end}
-        style={[s.base, pill ? s.pill : s.md]}
+    <Reanimated.View style={[pill ? s.pillWrap : s.mdWrap, press.style]}>
+      <TouchableOpacity
+        onPress={disabled ? undefined : onPress}
+        onPressIn={disabled ? undefined : press.onPressIn}
+        onPressOut={disabled ? undefined : press.onPressOut}
+        disabled={disabled}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!disabled }}
+        testID={testID}
+        style={disabled ? s.disabled : undefined}
       >
-        {icon ? (
-          <Ionicons name={icon} size={type.button.fontSize} color={colors.text} style={s.icon} />
-        ) : null}
-        <Text style={s.label}>{label}</Text>
-      </LinearGradient>
-    </TouchableOpacity>
+        <LinearGradient
+          colors={colors.brandGradient}
+          start={start}
+          end={end}
+          style={[s.base, pill ? s.pill : s.md]}
+        >
+          {icon ? (
+            <Ionicons name={icon} size={type.button.fontSize} color={colors.text} style={s.icon} />
+          ) : null}
+          <Text style={s.label}>{label}</Text>
+        </LinearGradient>
+      </TouchableOpacity>
+    </Reanimated.View>
   );
 }
 
