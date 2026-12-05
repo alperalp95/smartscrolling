@@ -19,6 +19,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { failedRemoteImageUrls, resolveFactMedia } from '../../src/lib/factMedia';
+import { haptic } from '../../src/lib/motion';
 import { useShareFact } from '../../src/lib/useShareFact';
 import { colors, radius, space, type } from '../../src/theme';
 import type { FactType } from '../../src/types';
@@ -355,8 +356,12 @@ export function FactPost({
         <IconButton
           name="heart-outline"
           active={isLiked}
+          popOnActive
           color={isLiked ? colors.like : colors.text}
-          onPress={() => toggleLike(item.id)}
+          onPress={() => {
+            haptic.tap();
+            toggleLike(item.id);
+          }}
           accessibilityLabel="Beğen"
           testID="feed-like-button"
         />
@@ -380,7 +385,11 @@ export function FactPost({
         <IconButton
           name="bookmark-outline"
           active={isSaved}
-          onPress={() => toggleSave(item.id)}
+          popOnActive
+          onPress={() => {
+            haptic.tap();
+            toggleSave(item.id);
+          }}
           accessibilityLabel="Kaydet"
           testID="feed-save-button"
         />

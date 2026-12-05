@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { InterestTile } from '../components/onboarding/interest-tile';
 import { Button } from '../components/ui/button';
 import { GradientButton } from '../components/ui/gradient';
@@ -9,11 +10,13 @@ import { Screen } from '../components/ui/screen';
 import { TopBar } from '../components/ui/top-bar';
 import { showDialog } from '../src/lib/dialog';
 import { INTEREST_CATEGORIES, type InterestKey } from '../src/lib/interests';
+import { haptic, useEnterStyle } from '../src/lib/motion';
 import { updateUserInterests } from '../src/lib/userPreferences';
 import { useAuthStore } from '../src/store/authStore';
 import { useFeedStore } from '../src/store/feedStore';
 import { useOnboardingStore } from '../src/store/onboardingStore';
 import { colors, space, type } from '../src/theme';
+import { motion } from '../src/theme/motion';
 
 const COLUMNS = 2;
 
@@ -38,6 +41,8 @@ export default function InterestsScreen() {
   const [isSaving, setIsSaving] = useState(false);
 
   const count = selected.length;
+  const titleEnter = useEnterStyle(0);
+  const subtitleEnter = useEnterStyle(1);
 
   function toggle(key: InterestKey) {
     setSelected((current) =>
@@ -64,6 +69,7 @@ export default function InterestsScreen() {
     if (!count || isSaving) return;
     if (!isSettings) {
       commitLocally();
+      haptic.success();
       if (user) {
         updateUserInterests(user.id, selected).catch((error) => {
           console.warn('İlgi alanları hesaba kaydedilemedi', error);
@@ -86,6 +92,7 @@ export default function InterestsScreen() {
     }
     commitLocally();
     setIsSaving(false);
+    haptic.success();
     router.back();
   }
 
@@ -111,18 +118,23 @@ export default function InterestsScreen() {
         />
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
-          <Text style={s.title} accessibilityRole="header">
-            Neyi merak ediyorsun?
-          </Text>
-          <Text style={s.subtitle}>
-            Akışın seçtiğin alanlarla başlasın. İstediğin zaman Ayarlar'dan değiştirebilirsin.
-          </Text>
+          <Reanimated.View style={titleEnter}>
+            <Text style={s.title} accessibilityRole="header">
+              Neyi merak ediyorsun?
+            </Text>
+          </Reanimated.View>
+          <Reanimated.View style={subtitleEnter}>
+            <Text style={s.subtitle}>
+              Akışın seçtiğin alanlarla başlasın. İstediğin zaman Ayarlar'dan değiştirebilirsin.
+            </Text>
+          </Reanimated.View>
           <View style={s.grid}>
             {ROWS.map((row) => (
               <View key={row[0].key} style={s.row}>
                 {row.map((category) => (
                   <InterestTile
                     key={category.key}
+                    enterIndex={2 + INTEREST_CATEGORIES.indexOf(category)}
                     label={category.label}
                     icon={category.icon}
                     selected={selected.includes(category.key)}
@@ -136,7 +148,13 @@ export default function InterestsScreen() {
         </ScrollView>
 
         <View style={s.footer}>
-          <Text style={s.count}>{count ? `${count} alan seçildi` : 'En az bir alan seç'}</Text>
+          <Reanimated.Text
+            key={count ? 'some' : 'none'}
+            entering={FadeIn.duration(motion.duration.fast)}
+            style={s.count}
+          >
+            {count ? `${count} alan seçildi` : 'En az bir alan seç'}
+          </Reanimated.Text>
           <GradientButton
             label={isSettings ? 'Kaydet' : 'Başla'}
             onPress={() => void save()}

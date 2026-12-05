@@ -11,6 +11,9 @@ appId: com.smartscrolling.mobile
     timeout: 15000
 - assertVisible:
     id: interests-screen
+# Ekran solarak acilir, kutucuklar sirayla belirir; animasyon bitmeden dokunus kaybolabilir.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: interest-tile-bilim
 - tapOn:

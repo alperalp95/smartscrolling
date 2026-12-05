@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import InterestsScreen from '../../app/interests';
 import * as dialogModule from '../lib/dialog';
 import { INTEREST_CATEGORIES } from '../lib/interests';
@@ -19,6 +20,10 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  useReducedMotion: jest.fn(() => false),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -145,5 +150,16 @@ describe('InterestsScreen', () => {
     expect(dialogSpy.mock.calls[0][0].title).toBe('Kaydedilemedi');
     expect(mockBack).not.toHaveBeenCalled();
     dialogSpy.mockRestore();
+  });
+
+  it('"Başla" ile kaydedince başarı titreşimi verir; "Atla"da vermez', async () => {
+    const { getByTestId } = render(<InterestsScreen />);
+    fireEvent.press(getByTestId('interests-skip'));
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('interest-tile-bilim'));
+    fireEvent.press(getByTestId('interests-start'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(2));
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 });

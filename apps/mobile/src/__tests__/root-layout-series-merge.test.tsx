@@ -14,7 +14,10 @@ jest.mock('expo-router', () => {
   return { Stack };
 });
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
-jest.mock('react-native-reanimated', () => ({}));
+jest.mock('react-native-reanimated', () => ({
+  ...require('react-native-reanimated/mock'),
+  useReducedMotion: jest.fn(() => false),
+}));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaProvider: () => null }));
 jest.mock('../../components/auth-prompt-modal', () => ({ AuthPromptModal: () => null }));
 jest.mock('../../components/premium-prompt-modal', () => ({ PremiumPromptModal: () => null }));
