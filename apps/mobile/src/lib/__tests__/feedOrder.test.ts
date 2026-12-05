@@ -251,9 +251,8 @@ describe('buildFeedOrder with interests', () => {
     }
   });
 
-  let realItems: FeedIndexItem[] = [];
-
-  it('gerçek dağılımda seçilen alan ilk 10 kartta öne çıkar', () => {
+  // Yayındaki gerçek dağılım (kategori, toplam, son 7 gündeki taze), 05.12.2026.
+  function realDistribution(): FeedIndexItem[] {
     const DIST: [string, number, number][] = [
       ['🔬 BİLİM', 357, 45],
       ['📜 TARİH', 338, 100],
@@ -271,8 +270,12 @@ describe('buildFeedOrder with interests', () => {
         items.push(item(`${cat}-${i}`, cat, i < fresh ? 2 : 60));
       }
     }
+    return items;
+  }
+
+  it('gerçek dağılımda seçilen alan ilk 10 kartta öne çıkar', () => {
+    const items = realDistribution();
     const cats = catOf(items);
-    realItems = items;
     const average = (key: 'tarih' | 'spor' | 'felsefe', label: string): number => {
       let sum = 0;
       for (let seed = 1; seed <= 100; seed++) {
@@ -321,6 +324,7 @@ describe('buildFeedOrder with interests', () => {
   });
 
   it('performans: gerçek dağılımla bir sıra ortalama 25 ms altında kurulur', () => {
+    const realItems = realDistribution();
     expect(realItems.length).toBeGreaterThan(1000);
     const sets: InterestKey[][] = [['tarih'], ['spor'], ['felsefe'], ['teknoloji', 'spor']];
     const times: string[] = [];
