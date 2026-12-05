@@ -1,5 +1,7 @@
 # P1-11d Value-First Auth
 
+> **Not (2026-12-05):** İlgi alanı seçimi kullanıcı kararıyla ilk açılışa alındı (atlanabilir). Güncel karar: `docs/specs/interest-onboarding.md`.
+
 - [x] Value-first auth kararini roadmap ve architecture dokumanlarina isle
 - [x] Guest mode mesajlasmasinin ilk UI adimini profile ekraninda uygula
 - [x] Feed ve kutuphane icinde misafir kullaniciyi yonlendiren hafif mesajlasma katmanini tasarla

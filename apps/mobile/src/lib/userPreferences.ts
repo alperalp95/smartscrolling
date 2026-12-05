@@ -1,3 +1,4 @@
+import { type InterestKey, normalizeStoredInterests } from './interests';
 import { supabase } from './supabase';
 
 export type DailyGoalPreference = {
@@ -12,7 +13,7 @@ export type NotificationTimePreference = {
 
 export type UserPreferences = {
   dailyGoal: DailyGoalPreference;
-  interests: string[];
+  interests: InterestKey[];
   notificationsEnabled: boolean;
   notificationTime: NotificationTimePreference;
 };
@@ -21,14 +22,6 @@ export const DEFAULT_NOTIFICATION_TIME: NotificationTimePreference = {
   hour: 20,
   minute: 0,
 };
-
-function normalizeInterests(value: string[] | null | undefined) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-}
 
 function normalizeDailyGoal(
   type: string | null | undefined,
@@ -73,14 +66,17 @@ export async function fetchUserPreferences(userId: string): Promise<UserPreferen
 
   return {
     dailyGoal: normalizeDailyGoal(data?.daily_goal_type, data?.daily_goal_value),
-    interests: normalizeInterests(data?.interests),
+    interests: normalizeStoredInterests(data?.interests),
     notificationsEnabled: data?.notifications_enabled === true,
     notificationTime: normalizeNotificationTime(data?.notification_hour, data?.notification_minute),
   };
 }
 
-export async function updateUserInterests(userId: string, interests: string[]) {
-  const normalizedInterests = normalizeInterests(interests).slice(0, 3);
+export async function updateUserInterests(
+  userId: string,
+  interests: InterestKey[],
+): Promise<InterestKey[]> {
+  const normalizedInterests = normalizeStoredInterests(interests);
 
   const { data, error } = await supabase
     .from('users')
@@ -92,7 +88,7 @@ export async function updateUserInterests(userId: string, interests: string[]) {
     throw error;
   }
 
-  return normalizeInterests(data?.interests);
+  return normalizeStoredInterests(data?.interests);
 }
 
 export async function updateUserDailyGoal(userId: string, dailyGoal: DailyGoalPreference) {

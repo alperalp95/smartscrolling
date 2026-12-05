@@ -1,12 +1,14 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import SettingsScreen from '../../app/settings';
 import * as dialogModule from '../lib/dialog';
+import { useOnboardingStore } from '../store/onboardingStore';
 
 let mockUser: { id: string } | null = null;
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack, push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack, push: mockPush }) }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('@react-native-masked-view/masked-view', () => 'MaskedView');
@@ -71,5 +73,38 @@ describe('SettingsScreen', () => {
     fireEvent.press(getByTestId('settings-sign-out'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     dialogSpy.mockRestore();
+  });
+
+  describe('ilgi alanları satırı', () => {
+    beforeEach(() => {
+      mockPush.mockClear();
+      useOnboardingStore.setState({ selectedInterests: [] });
+    });
+
+    it('misafirde satır ve "Seçilmedi" görünür, günlük hedef görünmez', () => {
+      mockUser = null;
+      const { getByTestId, getByText, queryByTestId } = render(<SettingsScreen />);
+      expect(getByTestId('settings-interests')).toBeTruthy();
+      expect(getByText('Seçilmedi')).toBeTruthy();
+      expect(queryByTestId('settings-daily-goal')).toBeNull();
+    });
+
+    it('seçim varsa özet gösterilir', () => {
+      mockUser = null;
+      useOnboardingStore.setState({ selectedInterests: ['bilim', 'tarih'] });
+      const { getByText } = render(<SettingsScreen />);
+      expect(getByText('Bilim, Tarih')).toBeTruthy();
+    });
+
+    it('dokununca seçim ekranı ayarlar modunda açılır, alt pencere yoktur', () => {
+      mockUser = { id: 'u1' };
+      const { getByTestId, queryByTestId } = render(<SettingsScreen />);
+      fireEvent.press(getByTestId('settings-interests'));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/interests',
+        params: { mode: 'settings' },
+      });
+      expect(queryByTestId('settings-interests-sheet')).toBeNull();
+    });
   });
 });

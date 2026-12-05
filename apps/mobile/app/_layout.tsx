@@ -28,10 +28,10 @@ import { refreshCurrentExpoPushTokenIfPermissionGranted } from '../src/lib/pushT
 import { mergeGuestProgress } from '../src/lib/series';
 import { supabase } from '../src/lib/supabase';
 import { fetchActivitySummary } from '../src/lib/userActivity';
-import { fetchUserPreferences } from '../src/lib/userPreferences';
+import { fetchUserPreferences, updateUserInterests } from '../src/lib/userPreferences';
 import { useAuthStore } from '../src/store/authStore';
 import { useFeedStore } from '../src/store/feedStore';
-import { useOnboardingStore } from '../src/store/onboardingStore';
+import { useOnboardingStore, waitForInterestsHydration } from '../src/store/onboardingStore';
 import { colors } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -70,6 +70,9 @@ export default function RootLayout() {
   const hydrateNotificationPreference = useOnboardingStore(
     (state) => state.hydrateNotificationPreference,
   );
+  const markAccountInterestsResolved = useOnboardingStore(
+    (state) => state.markAccountInterestsResolved,
+  );
   const resetOnboarding = useOnboardingStore((state) => state.resetOnboarding);
 
   useEffect(() => {
@@ -78,8 +81,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     let mergedGuestSeriesFor: string | null = null;
+    let mergedInterestsFor: string | null = null;
 
     async function syncSessionSideEffects(userId?: string) {
+      if (!userId) {
+        // Misafirde hesapla birleştirilecek bir şey yok; akış premium sorgusunu beklemesin.
+        markAccountInterestsResolved();
+      }
       setHasPremium(await hydratePremiumEntitlement(userId));
 
       if (userId && mergedGuestSeriesFor !== userId) {
@@ -92,13 +100,31 @@ export default function RootLayout() {
       }
       if (!userId) {
         mergedGuestSeriesFor = null;
+        mergedInterestsFor = null;
       }
 
       if (userId) {
+        const mergeInterests = mergedInterestsFor !== userId;
+        mergedInterestsFor = userId;
         try {
           const prefs = await fetchUserPreferences(userId);
           hydrateDailyGoal(prefs.dailyGoal);
-          hydrateInterestPicker(prefs.interests);
+          if (mergeInterests) {
+            // İlgi alanı birleştirmesi kullanıcı başına oturumda bir kez (token yenilemede değil).
+            await waitForInterestsHydration();
+            const localInterests = useOnboardingStore.getState().selectedInterests;
+            if (prefs.interests.length > 0) {
+              hydrateInterestPicker(prefs.interests);
+              if (prefs.interests.join(',') !== localInterests.join(',')) {
+                void useFeedStore.getState().applyInterestsChange();
+              }
+            } else if (localInterests.length > 0) {
+              void updateUserInterests(userId, localInterests).catch((error) => {
+                console.warn('[ProfilePrefs] interests upload failed:', error);
+              });
+            }
+          }
+          markAccountInterestsResolved();
           hydrateNotificationPreference(prefs.notificationsEnabled, prefs.notificationTime);
 
           if (prefs.notificationsEnabled) {
@@ -115,6 +141,8 @@ export default function RootLayout() {
           }
         } catch (error) {
           console.warn('[ProfilePrefs] hydrate failed:', error);
+          mergedInterestsFor = null;
+          markAccountInterestsResolved();
         }
 
         await syncSavedFacts();
@@ -135,6 +163,7 @@ export default function RootLayout() {
 
       console.warn('[Auth] getSession timeout fallback triggered.');
       setSession(null);
+      markAccountInterestsResolved();
       finishInitializing();
     }, 3500);
 
@@ -173,6 +202,7 @@ export default function RootLayout() {
     hydrateDailyGoal,
     hydrateInterestPicker,
     hydrateNotificationPreference,
+    markAccountInterestsResolved,
     resetOnboarding,
     setHasPremium,
     setSession,
@@ -194,6 +224,10 @@ export default function RootLayout() {
         <Stack.Screen name="saved" options={{ presentation: 'card' }} />
         <Stack.Screen name="saved-facts" options={{ presentation: 'card' }} />
         <Stack.Screen name="settings" options={{ presentation: 'card' }} />
+        <Stack.Screen
+          name="interests"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
       </Stack>
       <AuthPromptModal />
       <AppDialog />

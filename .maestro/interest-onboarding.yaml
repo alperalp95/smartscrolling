@@ -1,0 +1,22 @@
+appId: com.smartscrolling.mobile
+# Ilk acilis ilgi alani ekrani. clearState kullandigi icin dev build'de sunucu adresi silinir:
+# bu akis yalniz uretim/preview APK'da calisir.
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: interests-screen
+    timeout: 15000
+- assertVisible:
+    id: interests-screen
+- tapOn:
+    id: interest-tile-bilim
+- tapOn:
+    id: interests-start
+- extendedWaitUntil:
+    visible:
+      id: feed-screen
+    timeout: 15000
+- assertVisible:
+    id: feed-screen

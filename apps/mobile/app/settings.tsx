@@ -12,6 +12,7 @@ import { Screen } from '../components/ui/screen';
 import { TopBar } from '../components/ui/top-bar';
 import { deleteCurrentAccount } from '../src/lib/accountDeletion';
 import { showDialog } from '../src/lib/dialog';
+import { formatInterestSummary } from '../src/lib/interests';
 import {
   cancelSmartScrollingScheduledNotifications,
   getLocalNotificationPermissionStatus,
@@ -33,14 +34,11 @@ import {
   updateNotificationPreference,
   updateNotificationTimePreference,
   updateUserDailyGoal,
-  updateUserInterests,
 } from '../src/lib/userPreferences';
 import { useAuthStore } from '../src/store/authStore';
 import { useOnboardingStore } from '../src/store/onboardingStore';
 import { colors, radius, space, type } from '../src/theme';
 
-// Not: bu değerler veritabanında saklanan kimliklerdir, yazımları değiştirilmemeli.
-const INTEREST_OPTIONS = ['Bilim', 'Tarih', 'Felsefe', 'Teknoloji', 'Saglik', 'Psikoloji'];
 const DAILY_GOAL_OPTIONS: Exclude<DailyGoalPreference, null>[] = [
   { type: 'facts', value: 3 },
   { type: 'facts', value: 5 },
@@ -56,7 +54,6 @@ export default function SettingsScreen() {
   const user = useAuthStore((state) => state.user);
 
   const completeDailyGoal = useOnboardingStore((state) => state.completeDailyGoal);
-  const completeInterestPicker = useOnboardingStore((state) => state.completeInterestPicker);
   const dailyGoal = useOnboardingStore((state) => state.dailyGoal);
   const notificationsEnabled = useOnboardingStore((state) => state.notificationsEnabled);
   const notificationTime = useOnboardingStore((state) => state.notificationTime);
@@ -65,29 +62,22 @@ export default function SettingsScreen() {
   const setDailyGoal = useOnboardingStore((state) => state.setDailyGoal);
   const setNotificationsEnabled = useOnboardingStore((state) => state.setNotificationsEnabled);
   const setNotificationTime = useOnboardingStore((state) => state.setNotificationTime);
-  const setSelectedInterests = useOnboardingStore((state) => state.setSelectedInterests);
-  const toggleInterest = useOnboardingStore((state) => state.toggleInterest);
 
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [isSavingDailyGoal, setIsSavingDailyGoal] = useState(false);
-  const [isSavingInterests, setIsSavingInterests] = useState(false);
   const [isSavingNotifications, setIsSavingNotifications] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isEditingDailyGoal, setIsEditingDailyGoal] = useState(false);
-  const [isEditingInterests, setIsEditingInterests] = useState(false);
   const [isTimeSheetVisible, setIsTimeSheetVisible] = useState(false);
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
 
-  const interestsBackup = useRef<string[]>([]);
   const dailyGoalBackup = useRef<DailyGoalPreference>(null);
   const notificationPermissionWasRevokedRef = useRef(false);
 
   const isLoggedIn = Boolean(user);
   const dailyGoalSummary = dailyGoal ? `Her gün ${dailyGoal.value} kart` : 'Seçilmedi';
-  const interestsSummary = selectedInterests.length
-    ? `${selectedInterests.length} alan`
-    : 'Seçilmedi';
+  const interestsSummary = formatInterestSummary(selectedInterests);
   const notificationTimeSummary = `${String(notificationTime.hour).padStart(2, '0')}:00`;
 
   useEffect(() => {
@@ -227,53 +217,6 @@ export default function SettingsScreen() {
     setIsDeleteConfirmVisible(false);
     showDialog({ title: 'Tamam', message: 'Hesabın ve verilerin silindi.' });
     router.back();
-  }
-
-  function openInterestEditor() {
-    interestsBackup.current = [...selectedInterests];
-    setIsEditingInterests(true);
-  }
-
-  function cancelInterestEdit() {
-    const backup = interestsBackup.current;
-    const current = useOnboardingStore.getState().selectedInterests;
-    if (JSON.stringify(backup) !== JSON.stringify(current)) {
-      setSelectedInterests(backup);
-    }
-    setIsEditingInterests(false);
-  }
-
-  async function handleSaveInterests() {
-    if (!user?.id) {
-      showDialog({
-        title: 'Giriş gerekli',
-        message: 'İlgi alanlarını kaydetmek için önce hesabını bağla.',
-      });
-      return;
-    }
-
-    if (!selectedInterests.length) {
-      showDialog({
-        title: 'Bir alan seç',
-        message: 'Devam etmeden önce en az bir ilgi alanı seç.',
-      });
-      return;
-    }
-
-    setIsSavingInterests(true);
-
-    try {
-      await updateUserInterests(user.id, selectedInterests);
-      completeInterestPicker();
-      setIsEditingInterests(false);
-      showDialog({ title: 'Harika', message: 'İlgi alanların kaydedildi.' });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'İlgi alanları kaydedilirken bir hata oluştu.';
-      showDialog({ title: 'Kaydedilemedi', message });
-    } finally {
-      setIsSavingInterests(false);
-    }
   }
 
   function openDailyGoalEditor() {
@@ -537,23 +480,21 @@ export default function SettingsScreen() {
           ) : null}
 
           <Text style={s.sectionTitle}>TERCİHLER</Text>
+          <SettingsRow
+            icon="heart-outline"
+            title="İlgi alanları"
+            value={interestsSummary}
+            onPress={() => router.push({ pathname: '/interests', params: { mode: 'settings' } })}
+            testID="settings-interests"
+          />
           {isLoggedIn ? (
-            <>
-              <SettingsRow
-                icon="heart-outline"
-                title="İlgi alanları"
-                value={interestsSummary}
-                onPress={openInterestEditor}
-                testID="settings-interests"
-              />
-              <SettingsRow
-                icon="flag-outline"
-                title="Günlük hedef"
-                value={dailyGoalSummary}
-                onPress={openDailyGoalEditor}
-                testID="settings-daily-goal"
-              />
-            </>
+            <SettingsRow
+              icon="flag-outline"
+              title="Günlük hedef"
+              value={dailyGoalSummary}
+              onPress={openDailyGoalEditor}
+              testID="settings-daily-goal"
+            />
           ) : null}
           <SettingsRow
             icon="notifications-outline"
@@ -603,30 +544,6 @@ export default function SettingsScreen() {
           ) : null}
         </ScrollView>
       </View>
-
-      <BottomSheet
-        visible={isEditingInterests}
-        onClose={cancelInterestEdit}
-        title="İlgi alanları"
-        testID="settings-interests-sheet"
-      >
-        <View style={s.chipWrap}>
-          {INTEREST_OPTIONS.map((interest) => (
-            <Chip
-              key={interest}
-              label={interest}
-              selected={selectedInterests.includes(interest)}
-              onPress={() => toggleInterest(interest)}
-            />
-          ))}
-        </View>
-        <GradientButton
-          label={isSavingInterests ? 'Kaydediliyor...' : 'Kaydet'}
-          onPress={() => void handleSaveInterests()}
-          disabled={!selectedInterests.length || isSavingInterests}
-          testID="settings-interests-save"
-        />
-      </BottomSheet>
 
       <BottomSheet
         visible={isEditingDailyGoal}

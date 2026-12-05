@@ -160,3 +160,84 @@ describe('buildFeedOrder', () => {
     expect([...order].sort()).toEqual(['a', 'b']);
   });
 });
+
+describe('buildFeedOrder with interests', () => {
+  const seenIds = new Set<string>();
+  const CATS = ['Bilim', 'Tarih', 'Sağlık', 'Spor'];
+
+  function many(perCat: number): FeedIndexItem[] {
+    const out: FeedIndexItem[] = [];
+    for (let i = 0; i < perCat; i++) {
+      for (const c of CATS) out.push(item(`${c}-${i}`, c, 30 + i));
+    }
+    return out;
+  }
+  const catOf = (items: FeedIndexItem[]) => new Map(items.map((i) => [i.id, i.category]));
+
+  it('interests boşsa sıra değişmez', () => {
+    const items = many(25);
+    const opts = { seenIds, seed: 11, now: NOW };
+    expect(buildFeedOrder(items, { ...opts, interests: [] })).toEqual(buildFeedOrder(items, opts));
+  });
+
+  it('seçilenler ağırlıklı', () => {
+    const items = many(25);
+    const cats = catOf(items);
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const counts = seeds.map((seed) => {
+      const order = buildFeedOrder(items, {
+        seenIds,
+        seed,
+        now: NOW,
+        interests: ['bilim', 'tarih'],
+      });
+      return order.slice(0, 40).filter((id) => cats.get(id) === 'Bilim' || cats.get(id) === 'Tarih')
+        .length;
+    });
+    console.info('ilk 40 içinde bilim/tarih sayıları (10 tohum):', counts.join(','));
+    // Tek tohumda sapma büyük (hedef ~28/40); bu yüzden 10 tohumun ortalaması ve tek tek alt sınır.
+    expect(counts.reduce((a, b) => a + b, 0) / counts.length).toBeGreaterThanOrEqual(24);
+    expect(counts[0]).toBeGreaterThanOrEqual(24);
+    for (const n of counts) expect(n).toBeGreaterThan(40 * 0.25);
+  });
+
+  it('art arda aynı kategori yok', () => {
+    const items = many(25);
+    const cats = catOf(items);
+    for (const seed of [1, 2, 3]) {
+      const order = buildFeedOrder(items, { seenIds, seed, now: NOW, interests: ['bilim'] });
+      for (let i = 1; i < order.length; i++) {
+        expect(cats.get(order[i])).not.toBe(cats.get(order[i - 1]));
+      }
+    }
+  });
+
+  it('seçilen tükenince diğerleri sürer', () => {
+    const items: FeedIndexItem[] = [];
+    for (let i = 0; i < 5; i++) items.push(item(`b${i}`, 'Bilim', 30 + i));
+    for (let i = 0; i < 50; i++) items.push(item(`o${i}`, CATS[1 + (i % 3)], 30 + i));
+    const order = buildFeedOrder(items, { seenIds, seed: 5, now: NOW, interests: ['bilim'] });
+    expect([...order].sort()).toEqual(items.map((i) => i.id).sort());
+    const first15 = new Set(order.slice(0, 15));
+    for (let i = 0; i < 5; i++) expect(first15.has(`b${i}`)).toBe(true);
+  });
+
+  it('tanınmayan kategori diğer sayılır', () => {
+    const items: FeedIndexItem[] = [];
+    for (let i = 0; i < 10; i++) items.push(item(`b${i}`, 'Bilim', 30 + i));
+    for (let i = 0; i < 10; i++) items.push(item(`t${i}`, 'Tarih', 30 + i));
+    for (let i = 0; i < 10; i++) items.push(item(`n${i}`, null, 30 + i));
+    for (let i = 0; i < 10; i++) items.push(item(`p${i}`, 'Psikoloji', 30 + i));
+    const order = buildFeedOrder(items, {
+      seenIds,
+      seed: 9,
+      now: NOW,
+      interests: ['bilim', 'tarih'],
+    });
+    expect(order).toHaveLength(40);
+    expect(order.some((id) => id.startsWith('n'))).toBe(true);
+    expect(order.some((id) => id.startsWith('p'))).toBe(true);
+    const unrecognized = order.slice(0, 10).filter((id) => !/^[bt]/.test(id)).length;
+    expect(unrecognized).toBeLessThanOrEqual(3);
+  });
+});

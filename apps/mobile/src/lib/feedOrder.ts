@@ -1,3 +1,5 @@
+import { type InterestKey, categoryToInterestKey } from './interests';
+
 export type FeedIndexItem = {
   id: string;
   category: string | null;
@@ -13,7 +15,14 @@ export type FeedOrderOptions = {
   freshDays?: number;
   /** Akışın başında kaç taze kart öne alınır (varsayılan 3). */
   freshLead?: number;
+  /** Seçilen ilgi alanları; boşsa ya da verilmezse sıra eskisi gibi tamamen rastgeledir. */
+  interests?: readonly InterestKey[];
+  /** Seçilen alanlardan gelen kartların hedef oranı, 0–1 (varsayılan INTEREST_FEED_SHARE). */
+  interestShare?: number;
 };
+
+/** Seçilen alanlardan gelen kartların hedef oranı, 0–1. */
+export const INTEREST_FEED_SHARE = 0.7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,10 +52,38 @@ function itemTime(item: FeedIndexItem): number {
   return raw ? Date.parse(raw) : Number.NaN;
 }
 
+function isPreferred(item: FeedIndexItem, interests: readonly InterestKey[]): boolean {
+  const key = categoryToInterestKey(item.category);
+  return key !== null && interests.includes(key);
+}
+
+/** Karıştırılmış listeyi tercih edilen / diğer diye ayırıp oranla birleştirir; kendi içindeki sıra korunur. */
+function weightedMerge(
+  list: readonly FeedIndexItem[],
+  interests: readonly InterestKey[],
+  share: number,
+  random: () => number,
+): FeedIndexItem[] {
+  const pref: FeedIndexItem[] = [];
+  const other: FeedIndexItem[] = [];
+  for (const item of list) {
+    (isPreferred(item, interests) ? pref : other).push(item);
+  }
+  const out: FeedIndexItem[] = [];
+  let p = 0;
+  let o = 0;
+  while (p < pref.length || o < other.length) {
+    const takePref = p < pref.length && (o >= other.length || random() < share);
+    out.push(takePref ? pref[p++] : other[o++]);
+  }
+  return out;
+}
+
 /** Aynı kategori arka arkaya gelmesin: çakışan kartı, ilk farklı kategorili kartla değiştir. */
 function spreadCategories(
   list: FeedIndexItem[],
   previous: string | null | undefined,
+  sameClass?: (a: FeedIndexItem, b: FeedIndexItem) => boolean,
 ): FeedIndexItem[] {
   const out = list.slice();
   let prev = previous;
@@ -59,15 +96,22 @@ function spreadCategories(
           counts.set(out[j].category, (counts.get(out[j].category) ?? 0) + 1);
         }
       }
-      let pick = -1;
-      let best = 0;
-      for (let j = i + 1; j < out.length; j++) {
-        const c = counts.get(out[j].category) ?? 0;
-        if (out[j].category !== prev && c > best) {
-          best = c;
-          pick = j;
+      // İlgi alanı seçiliyse önce çakışan kartla aynı sınıftan (tercih edilen / diğer) değiştirmeyi dene; oranı korur.
+      const choose = (onlySameClass: boolean): number => {
+        let pick = -1;
+        let best = 0;
+        for (let j = i + 1; j < out.length; j++) {
+          if (onlySameClass && sameClass && !sameClass(out[i], out[j])) continue;
+          const c = counts.get(out[j].category) ?? 0;
+          if (out[j].category !== prev && c > best) {
+            best = c;
+            pick = j;
+          }
         }
-      }
+        return pick;
+      };
+      let pick = sameClass ? choose(true) : -1;
+      if (pick === -1) pick = choose(false);
       if (pick !== -1) [out[i], out[pick]] = [out[pick], out[i]];
     }
     prev = out[i].category;
@@ -121,19 +165,31 @@ export function buildFeedOrder(items: FeedIndexItem[], opts: FeedOrderOptions): 
   // Bu yüzden öne alınan taze kartlar tazeler arasından rastgele seçilir.
   const lead = shuffle(fresh, random).slice(0, freshLead);
   const leadIds = new Set(lead.map((i) => i.id));
-  const rest = shuffle(
-    unseen.filter((i) => !leadIds.has(i.id)),
-    random,
+  const interests = opts.interests ?? [];
+  const share = opts.interestShare ?? INTEREST_FEED_SHARE;
+  // Tercih ağırlığı, kategori dağıtımından önce uygulanır; "art arda aynı kategori yok" kuralı orana üstündür.
+  const sameClass = interests.length
+    ? (a: FeedIndexItem, b: FeedIndexItem) =>
+        isPreferred(a, interests) === isPreferred(b, interests)
+    : undefined;
+  const weigh = (list: FeedIndexItem[]): FeedIndexItem[] =>
+    interests.length ? weightedMerge(list, interests, share, random) : list;
+  const rest = weigh(
+    shuffle(
+      unseen.filter((i) => !leadIds.has(i.id)),
+      random,
+    ),
   );
 
   // Öne alınan taze kartlar yerinde kalır; kategori dağıtımı sadece onlardan sonrasına uygulanır.
   const head = [
     ...lead,
-    ...spreadCategories(rest, lead.length ? lead[lead.length - 1].category : undefined),
+    ...spreadCategories(rest, lead.length ? lead[lead.length - 1].category : undefined, sameClass),
   ];
   const tail = spreadCategories(
-    shuffle(seen, random),
+    weigh(shuffle(seen, random)),
     head.length ? head[head.length - 1].category : undefined,
+    sameClass,
   );
 
   return [...head, ...tail].map((i) => i.id);

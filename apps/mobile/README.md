@@ -64,6 +64,12 @@ Paylaşım kartının bağlantısı ve alt yazısı `apps/mobile/src/config/shar
 
 Gerçek alan adı alındığında `baseUrl` ve `displayDomain` aynı alan adına çevrilmelidir (ör. `https://<yeni-alan-adı>` ve `<yeni-alan-adı>`). Bu değişiklikten sonra eski alan adıyla paylaşılmış bağlantılar çalışmayabilir; yeni bağlantılar yeni alan adını kullanır.
 
+## İlgi alanı kategorileri
+İlk açılıştaki ilgi alanı ekranının kategori listesi `src/lib/interests.ts` içindedir (`INTEREST_CATEGORIES`).
+- Sıra, ekrandaki sıradır; `key` hesapta saklanan değerdir (değiştirmeyin), `label` ekranda görünen addır, `icon` Ionicons adıdır.
+- Kartların kategorisinin (örn. "🔬 BİLİM", "science") hangi alana düştüğünü aynı dosyadaki `CATEGORY_ALIASES` belirler; yeni yazım eklemek için bir satır ekleyin (küçük harf, Türkçe harfsiz).
+- Yeni kategori için `InterestKey` tipine, `INTEREST_CATEGORIES`'e ve gerekirse `CATEGORY_ALIASES`'e ekleme yapın; testleri çalıştırın.
+
 ## Kart hata bildirimleri
 
 Kartın Beğen/Kaydet satırındaki kırmızı ters üçgenle gelen bildirimler Supabase → Table Editor → `fact_reports` tablosunda toplanır. `status` sütunu:
@@ -81,6 +87,7 @@ Bildirim ekranındaki metinleri ve sebepleri değiştirmek için `apps/mobile/sr
 - Kurulum: Maestro `C:\Users\<kullanıcı>\.maestro` altında durur; `JAVA_HOME` Android Studio'nun `jbr` klasörünü göstermelidir.
 - Analitiği kapatmak için: `MAESTRO_CLI_NO_ANALYTICS=1`
 - Misafir akışları: `npm run test:e2e:maestro`
+- `interest-onboarding.yaml` uygulama verisini sildiği için (`clearState`) yalnız üretim/preview APK'da çalışır; dev build'de sunucu adresi silinir.
 - Hesap akışları (bilgiler dosyaya yazılmaz):
   `maestro test -e MAESTRO_TEST_EMAIL=... -e MAESTRO_TEST_PASSWORD=... .maestro/card-ask-account.yaml`
 - Tüm akışlar `.maestro/subflows/launch.yaml` ile açılır; geliştirme sürümünde Expo sunucu ekranını kendisi geçer. Metro farklı portta ise: `-e DEV_SERVER_URL=http://10.0.2.2:<port>`

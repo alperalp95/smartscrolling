@@ -1,6 +1,7 @@
 import { type FeedIndexItem, buildFeedOrder } from '../../lib/feedOrder';
 import { loadSeenFactIds, resetSeenFactIds } from '../../lib/seenFacts';
 import { useFeedStore } from '../feedStore';
+import { useOnboardingStore } from '../onboardingStore';
 
 let mockIndex: FeedIndexItem[] = [];
 let mockIndexError: { message: string } | null = null;
@@ -208,5 +209,48 @@ describe('feedStore endless shuffled feed', () => {
     expect(useFeedStore.getState().initialLoadSettled).toBe(true);
     await pending;
     expect(useFeedStore.getState().initialLoadSettled).toBe(true);
+  });
+
+  it('passes the onboarding interests to buildFeedOrder', async () => {
+    mockIndex = makeIndex(40).map((it, i) => ({ ...it, category: i % 2 ? 'Bilim' : 'Tarih' }));
+    useOnboardingStore.setState({ selectedInterests: ['bilim'] });
+    await useFeedStore.getState().fetchFacts({ reset: true });
+    const expected = buildFeedOrder(mockIndex, {
+      seenIds: new Set(),
+      seed: 4242,
+      now: NOW,
+      interests: ['bilim'],
+    });
+    expect(useFeedStore.getState().orderIds).toEqual(expected);
+    useOnboardingStore.setState({ selectedInterests: [] });
+  });
+
+  it('waits for interests hydration before building the order', async () => {
+    mockIndex = makeIndex(40).map((it, i) => ({ ...it, category: i % 2 ? 'Bilim' : 'Tarih' }));
+    useOnboardingStore.setState({ selectedInterests: [], hasHydratedInterests: false });
+    const pending = useFeedStore.getState().fetchFacts({ reset: true });
+    await jest.advanceTimersByTimeAsync(50);
+    expect(useFeedStore.getState().orderIds).toEqual([]);
+    useOnboardingStore.setState({ selectedInterests: ['bilim'], hasHydratedInterests: true });
+    await pending;
+    const expected = buildFeedOrder(mockIndex, {
+      seenIds: new Set(),
+      seed: 4242,
+      now: NOW,
+      interests: ['bilim'],
+    });
+    expect(useFeedStore.getState().orderIds).toEqual(expected);
+    useOnboardingStore.setState({ selectedInterests: [] });
+  });
+
+  it('applyInterestsChange bumps the seed and refetches with reset', async () => {
+    const fetchSpy = jest.fn(() => Promise.resolve());
+    const bumpSpy = jest.fn();
+    const { fetchFacts, bumpFeedRotation } = useFeedStore.getState();
+    useFeedStore.setState({ fetchFacts: fetchSpy, bumpFeedRotation: bumpSpy });
+    await useFeedStore.getState().applyInterestsChange();
+    useFeedStore.setState({ fetchFacts, bumpFeedRotation });
+    expect(bumpSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith({ reset: true });
   });
 });
