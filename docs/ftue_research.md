@@ -1,5 +1,7 @@
 # FTUE Research Note
 
+> **Not (2026-12-05):** İlgi alanı seçimi kullanıcı kararıyla ilk açılışa alındı (atlanabilir). Güncel karar: `docs/specs/interest-onboarding.md`.
+
 > Date: 2026-04-16
 > Status: Prepared after controlled rollback of the first FTUE implementation
 
