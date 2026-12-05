@@ -64,6 +64,12 @@ Paylaşım kartının bağlantısı ve alt yazısı `apps/mobile/src/config/shar
 
 Gerçek alan adı alındığında `baseUrl` ve `displayDomain` aynı alan adına çevrilmelidir (ör. `https://<yeni-alan-adı>` ve `<yeni-alan-adı>`). Bu değişiklikten sonra eski alan adıyla paylaşılmış bağlantılar çalışmayabilir; yeni bağlantılar yeni alan adını kullanır.
 
+## İlgi alanı kategorileri
+İlk açılıştaki ilgi alanı ekranının kategori listesi `src/lib/interests.ts` içindedir (`INTEREST_CATEGORIES`).
+- Sıra, ekrandaki sıradır; `key` hesapta saklanan değerdir (değiştirmeyin), `label` ekranda görünen addır, `icon` Ionicons adıdır.
+- Kartların kategorisinin (örn. "🔬 BİLİM", "science") hangi alana düştüğünü aynı dosyadaki `CATEGORY_ALIASES` belirler; yeni yazım eklemek için bir satır ekleyin (küçük harf, Türkçe harfsiz).
+- Yeni kategori için `InterestKey` tipine, `INTEREST_CATEGORIES`'e ve gerekirse `CATEGORY_ALIASES`'e ekleme yapın; testleri çalıştırın.
+
 ## Kart hata bildirimleri
 
 Kartın Beğen/Kaydet satırındaki kırmızı ters üçgenle gelen bildirimler Supabase → Table Editor → `fact_reports` tablosunda toplanır. `status` sütunu:
